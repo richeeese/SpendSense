@@ -131,7 +131,31 @@ Use this checklist to collect screenshots, profiler numbers, and test results fo
 
 ---
 
-## Setup, Build & Run Commands
+## Download & Install on Android (Mobile Users — APK)
+
+- **Requirements:** Android 8.0 (API 26) or higher. Works **100% offline** with no account or login required.
+- **Download APK:** [**Download Latest SpendSense Release APK**](https://github.com/richeeese/SpendSense/releases/latest) *(or check the [Releases](https://github.com/richeeese/SpendSense/releases) page for `spendsense-release.apk` / `app-release.apk`)*.
+
+### Step-by-Step Installation
+1. **Download** the `.apk` file from the link above on your Android phone.
+2. **Allow installation:** Tap the downloaded `.apk` file in your browser/Files app. If prompted, tap **Settings → Allow from this source**, then tap **Install**.
+   - *(If Google Play Protect asks to scan the app, tap **Install anyway** / **More details → Install anyway**.)*
+3. **Grant Offline SMS & Notification Permissions (Important):**
+   - Open **SpendSense**, tap the **SMS icon** (or **Palette Studio → SMS Simulator**), and tap **Grant SMS** and **Grant Alerts**.
+   - **On Android 13, 14, or 15** (if SMS is grayed out / blocked as a *Restricted setting* for sideloaded APKs):
+     1. Open your phone's **Settings → Apps → SpendSense**.
+     2. Tap the **three dots (`⋮`)** in the top-right corner → **Allow restricted settings** (confirm with your PIN/fingerprint).
+     3. Go to **Permissions → SMS → Allow** (and **Notifications → Allow**).
+4. **Optional — Battery Optimization (Xiaomi / OPPO / Realme / Samsung):**  
+   To ensure SpendSense captures incoming GCash/Maya/bank SMS even when closed, set **Settings → Apps → SpendSense → Battery** to **Unrestricted**.
+5. **Import Existing Receipts (Optional):**  
+   Inside SpendSense's **SMS Ingestion & Testing Drawer**, tap **Import Inbox SMS (30d)** to scan your last 30 days of financial SMS locally.
+
+*(Maintainer note: To publish a new APK to GitHub Releases, run `flutter build apk --release` and attach `build/app/outputs/flutter-apk/app-release.apk` to a new GitHub Release.)*
+
+---
+
+## Setup, Build & Run Commands (Developers)
 
 ### Prerequisites
 - Flutter SDK (`sdk: ^3.14.0` in `pubspec.yaml`)
