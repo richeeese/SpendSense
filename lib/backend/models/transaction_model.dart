@@ -145,3 +145,32 @@ class SmsIngestionResultModel {
     );
   }
 }
+
+class InboxImportResultModel {
+  const InboxImportResultModel({
+    required this.scannedCount,
+    required this.importedCount,
+    required this.duplicateCount,
+    required this.ignoredCount,
+    required this.durationMs,
+    required this.lookbackDays,
+  });
+
+  final int scannedCount;
+  final int importedCount;
+  final int duplicateCount;
+  final int ignoredCount;
+  final double durationMs;
+  final int lookbackDays;
+
+  factory InboxImportResultModel.fromMap(Map<Object?, Object?> map) {
+    return InboxImportResultModel(
+      scannedCount: ((map['scannedCount'] as num?) ?? 0).toInt(),
+      importedCount: ((map['importedCount'] as num?) ?? 0).toInt(),
+      duplicateCount: ((map['duplicateCount'] as num?) ?? 0).toInt(),
+      ignoredCount: ((map['ignoredCount'] as num?) ?? 0).toInt(),
+      durationMs: ((map['durationMs'] as num?) ?? 0.0).toDouble(),
+      lookbackDays: ((map['lookbackDays'] as num?) ?? 30).toInt(),
+    );
+  }
+}

@@ -169,6 +169,7 @@ final ingestion = await backend.simulateSms(
 | `deleteBudget` | `budgetId` | `bool` |
 | `getSampleSmsTemplates` | — | `List<SampleSmsTemplateModel>` |
 | `simulateSms` | `sender, body, timestamp?` | `SmsIngestionResultModel` |
+| `importInboxSms` | `lookbackDays?` (default `30`), `maxMessages?` (default `500`) | `InboxImportResultModel` (offline historical SMS scan; discards personal SMS in RAM) |
 | `seedBenchmarkData` | `count?` (default `500`) | `int` (inserted rows) |
 | `clearAllData` | `reseedDefaults?` (default `true`) | `bool` |
 

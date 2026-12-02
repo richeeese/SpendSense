@@ -42,6 +42,18 @@ data class SmsIngestionResult(
 )
 
 /**
+ * Summary of a user-initiated local historical SMS inbox scan.
+ */
+data class InboxImportResult(
+    val scannedCount: Int,
+    val importedCount: Int,
+    val duplicateCount: Int,
+    val ignoredCount: Int,
+    val durationMs: Double,
+    val lookbackDays: Int
+)
+
+/**
  * Live evaluated state of a budget envelope for its current Daily/Weekly/Monthly period.
  */
 data class BudgetStatus(
@@ -136,4 +148,8 @@ sealed class BackendEvent(val eventType: String, val timestamp: Long = System.cu
     data class DataCleared(
         val reseededWallets: Boolean
     ) : BackendEvent("DATA_CLEARED")
+
+    data class InboxImportCompleted(
+        val result: InboxImportResult
+    ) : BackendEvent("INBOX_IMPORT_COMPLETED")
 }

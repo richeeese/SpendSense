@@ -37,14 +37,16 @@ object ChannelContract {
     const val METHOD_UPSERT_BUDGET = "upsertBudget"
     const val METHOD_DELETE_BUDGET = "deleteBudget"
 
-    // SMS Simulator (Testing Drawer) & Benchmarks
+    // SMS Simulator (Testing Drawer), Historical Inbox Import & Benchmarks
     const val METHOD_GET_SAMPLE_SMS_TEMPLATES = "getSampleSmsTemplates"
     const val METHOD_SIMULATE_SMS = "simulateSms"
+    const val METHOD_IMPORT_INBOX_SMS = "importInboxSms"
     const val METHOD_SEED_BENCHMARK_DATA = "seedBenchmarkData"
     const val METHOD_CLEAR_ALL_DATA = "clearAllData"
 
     // Error Codes
     const val ERR_INVALID_ARGUMENT = "INVALID_ARGUMENT"
+    const val ERR_PERMISSION_DENIED = "PERMISSION_DENIED"
     const val ERR_BACKEND_FAILURE = "BACKEND_FAILURE"
     const val ERR_PERMISSION_IN_PROGRESS = "PERMISSION_IN_PROGRESS"
 }

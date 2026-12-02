@@ -10,12 +10,14 @@ import com.group6.spendsense.domain.model.BudgetPeriod
 import com.group6.spendsense.domain.model.BudgetStatus
 import com.group6.spendsense.domain.model.DashboardSummary
 import com.group6.spendsense.domain.model.ExpenseCategory
+import com.group6.spendsense.domain.model.InboxImportResult
 import com.group6.spendsense.domain.model.SampleSmsTemplate
 import com.group6.spendsense.domain.model.SmsIngestionResult
 import com.group6.spendsense.domain.model.TransactionSource
 import com.group6.spendsense.domain.model.TransactionType
 import com.group6.spendsense.domain.model.WalletType
 import com.group6.spendsense.telephony.SampleSmsBank
+import com.group6.spendsense.telephony.SmsInboxScanner
 import com.group6.spendsense.telephony.SmsIngestionPipeline
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -34,7 +36,8 @@ import kotlinx.coroutines.launch
  */
 class SpendSenseViewModel(
     private val repository: SpendSenseRepository,
-    private val smsPipeline: SmsIngestionPipeline
+    private val smsPipeline: SmsIngestionPipeline,
+    private val smsInboxScanner: SmsInboxScanner
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -214,6 +217,14 @@ class SpendSenseViewModel(
         timestamp = timestamp,
         source = TransactionSource.SMS_SIMULATED,
         receivedAtNanos = System.nanoTime()
+    )
+
+    suspend fun importInboxSms(
+        lookbackDays: Int = SmsInboxScanner.DEFAULT_LOOKBACK_DAYS,
+        maxMessages: Int = SmsInboxScanner.DEFAULT_MAX_MESSAGES
+    ): InboxImportResult = smsInboxScanner.scanAndImport(
+        lookbackDays = lookbackDays,
+        maxMessages = maxMessages
     )
 
     suspend fun seedBenchmarkData(count: Int = 500): Int = repository.seedBenchmarkData(count)

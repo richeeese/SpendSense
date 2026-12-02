@@ -9,6 +9,7 @@ import com.group6.spendsense.domain.model.BudgetStatus
 import com.group6.spendsense.domain.model.CategoryTotal
 import com.group6.spendsense.domain.model.DashboardSummary
 import com.group6.spendsense.domain.model.ExpenseCategory
+import com.group6.spendsense.domain.model.InboxImportResult
 import com.group6.spendsense.domain.model.SampleSmsTemplate
 import com.group6.spendsense.domain.model.SmsIngestionResult
 
@@ -112,6 +113,15 @@ object PayloadSerializer {
         "classificationLatencyMs" to result.classificationLatencyMs
     )
 
+    fun inboxImportResultToMap(result: InboxImportResult): Map<String, Any?> = mapOf(
+        "scannedCount" to result.scannedCount,
+        "importedCount" to result.importedCount,
+        "duplicateCount" to result.duplicateCount,
+        "ignoredCount" to result.ignoredCount,
+        "durationMs" to result.durationMs,
+        "lookbackDays" to result.lookbackDays
+    )
+
     fun sampleSmsTemplateToMap(template: SampleSmsTemplate): Map<String, Any?> = mapOf(
         "id" to template.id,
         "label" to template.label,
@@ -172,6 +182,7 @@ object PayloadSerializer {
             is BackendEvent.DataCleared -> mapOf(
                 "reseededWallets" to event.reseededWallets
             )
+            is BackendEvent.InboxImportCompleted -> inboxImportResultToMap(event.result)
         }
 
         return mapOf(

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:spendsense/backend/spendsense_backend.dart';
 
 void main() {
@@ -81,6 +81,10 @@ class _BackendDebugHomePageState extends State<BackendDebugHomePage> {
           TransactionDeletedEvent(:final transactionId) =>
             'DELETED tx #$transactionId',
           DataClearedEvent() => 'DATA CLEARED',
+          InboxImportCompletedEvent(:final result) =>
+            'INBOX IMPORT (${result.lookbackDays}d): +${result.importedCount} imported, '
+                '${result.duplicateCount} dup, ${result.ignoredCount} ignored '
+                '(${result.durationMs.toStringAsFixed(0)} ms)',
           UnknownBackendEvent(:final eventType) => 'EVENT $eventType',
         };
         if (!mounted) return;
@@ -194,6 +198,70 @@ class _BackendDebugHomePageState extends State<BackendDebugHomePage> {
       '(${status.utilizationPercent.toStringAsFixed(0)}% used)',
     );
     await _refreshAll(silent: true);
+  }
+
+  Future<void> _editWalletBalanceDialog(WalletModel wallet) async {
+    final controller = TextEditingController(
+      text: wallet.balance.toStringAsFixed(2),
+    );
+    final newBalance = await showDialog<double>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Set ${wallet.name} Balance'),
+        content: TextField(
+          controller: controller,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: const InputDecoration(
+            labelText: 'Opening / Current Balance (PHP)',
+            prefixText: '₱ ',
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final parsed = double.tryParse(
+                controller.text.trim().replaceAll(',', ''),
+              );
+              if (parsed != null) Navigator.of(ctx).pop(parsed);
+            },
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (newBalance == null) return;
+    try {
+      final updated = await _backend.updateWalletBalance(
+        walletId: wallet.id,
+        newBalance: newBalance,
+      );
+      _showSnack(
+        'Updated ${updated.name} balance to ₱${updated.balance.toStringAsFixed(2)}',
+      );
+      await _refreshAll(silent: true);
+    } catch (e) {
+      _showSnack('Failed to update balance: $e');
+    }
+  }
+
+  Future<void> _importHistoricalSms() async {
+    try {
+      final result = await _backend.importInboxSms(lookbackDays: 30);
+      _showSnack(
+        'Imported ${result.importedCount} tx from ${result.scannedCount} SMS '
+        '(${result.duplicateCount} duplicates, ${result.ignoredCount} ignored) '
+        'in ${result.durationMs.toStringAsFixed(0)} ms',
+      );
+      await _refreshAll(silent: true);
+    } catch (e) {
+      _showSnack('Inbox import failed: $e');
+    }
   }
 
   Future<void> _inspectDecryptedSms(TransactionModel tx) async {
@@ -354,16 +422,23 @@ class _BackendDebugHomePageState extends State<BackendDebugHomePage> {
                               'Weekly Inflow: +₱${dash.periodInflow.toStringAsFixed(2)}  |  '
                               'Outflow: -₱${dash.periodOutflow.toStringAsFixed(2)}',
                             ),
-                            const SizedBox(height: 8),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'Tap a wallet to set its opening balance:',
+                              style: TextStyle(fontSize: 12),
+                            ),
+                            const SizedBox(height: 6),
                             Wrap(
                               spacing: 8,
                               runSpacing: 6,
                               children: dash.wallets
                                   .map(
-                                    (w) => Chip(
+                                    (w) => ActionChip(
+                                      avatar: const Icon(Icons.edit, size: 16),
                                       label: Text(
                                         '${w.name}: ₱${w.balance.toStringAsFixed(2)}',
                                       ),
+                                      onPressed: () => _editWalletBalanceDialog(w),
                                     ),
                                   )
                                   .toList(),
@@ -407,6 +482,11 @@ class _BackendDebugHomePageState extends State<BackendDebugHomePage> {
                               ElevatedButton(
                                 onPressed: _createSampleFoodBudget,
                                 child: const Text('Set ₱500 Food Budget'),
+                              ),
+                              FilledButton.tonalIcon(
+                                icon: const Icon(Icons.download),
+                                onPressed: _importHistoricalSms,
+                                label: const Text('Import Inbox SMS (30d)'),
                               ),
                               OutlinedButton(
                                 onPressed: () async {
