@@ -69,6 +69,11 @@ sealed class SpendSenseEvent {
           timestamp: ts,
           reseededWallets: (payload['reseededWallets'] as bool?) ?? true,
         );
+      case 'INBOX_IMPORT_COMPLETED':
+        return InboxImportCompletedEvent(
+          timestamp: ts,
+          result: InboxImportResultModel.fromMap(payload),
+        );
       default:
         return UnknownBackendEvent(
           timestamp: ts,
@@ -152,6 +157,15 @@ final class DataClearedEvent extends SpendSenseEvent {
   });
 
   final bool reseededWallets;
+}
+
+final class InboxImportCompletedEvent extends SpendSenseEvent {
+  const InboxImportCompletedEvent({
+    required super.timestamp,
+    required this.result,
+  });
+
+  final InboxImportResultModel result;
 }
 
 final class UnknownBackendEvent extends SpendSenseEvent {

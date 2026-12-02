@@ -19,6 +19,7 @@ import com.group6.spendsense.domain.model.BudgetStatus
 import com.group6.spendsense.domain.model.CategoryTotal
 import com.group6.spendsense.domain.model.DashboardSummary
 import com.group6.spendsense.domain.model.ExpenseCategory
+import com.group6.spendsense.domain.model.InboxImportResult
 import com.group6.spendsense.domain.model.ParsedSmsTransaction
 import com.group6.spendsense.domain.model.SmsIngestionResult
 import com.group6.spendsense.domain.model.TransactionSource
@@ -162,7 +163,9 @@ class SpendSenseRepository(
     suspend fun persistParsedSmsTransaction(
         parsed: ParsedSmsTransaction,
         source: TransactionSource,
-        pipelineStartNanos: Long
+        pipelineStartNanos: Long,
+        suppressAlerts: Boolean = false,
+        suppressEvents: Boolean = false
     ): SmsIngestionResult {
         ensureDefaultWalletsSeeded()
 
@@ -179,13 +182,15 @@ class SpendSenseRepository(
 
         if (duplicate != null) {
             val totalLatencyMs = (System.nanoTime() - pipelineStartNanos) / 1_000_000.0
-            _events.tryEmit(
-                BackendEvent.SmsIgnored(
-                    senderId = parsed.senderId,
-                    reason = "Duplicate SMS transaction (Ref: ${parsed.referenceId ?: "time-window"})",
-                    isDuplicate = true
+            if (!suppressEvents) {
+                _events.tryEmit(
+                    BackendEvent.SmsIgnored(
+                        senderId = parsed.senderId,
+                        reason = "Duplicate SMS transaction (Ref: ${parsed.referenceId ?: "time-window"})",
+                        isDuplicate = true
+                    )
                 )
-            )
+            }
             return SmsIngestionResult(
                 accepted = false,
                 ignoredReason = "Duplicate transaction already recorded",
@@ -265,17 +270,19 @@ class SpendSenseRepository(
         transactionDao.update(finalTx)
 
         // Broadcast real-time events to MVVM ViewModel & Flutter EventChannel
-        _events.tryEmit(
-            BackendEvent.TransactionIngested(
-                transaction = finalTx,
-                wallet = updatedWallet,
-                totalLatencyMs = finalLatencyMs
+        if (!suppressEvents) {
+            _events.tryEmit(
+                BackendEvent.TransactionIngested(
+                    transaction = finalTx,
+                    wallet = updatedWallet,
+                    totalLatencyMs = finalLatencyMs
+                )
             )
-        )
-        updatedWallet?.let { _events.tryEmit(BackendEvent.WalletUpdated(it)) }
+            updatedWallet?.let { _events.tryEmit(BackendEvent.WalletUpdated(it)) }
+        }
 
         // Evaluate budgets and fire offline OS notifications if thresholds crossed
-        val triggeredAlerts = if (finalTx.type == TransactionType.OUTFLOW) {
+        val triggeredAlerts = if (!suppressAlerts && finalTx.type == TransactionType.OUTFLOW) {
             evaluateAndNotifyBudgets(
                 category = finalTx.category,
                 triggeringTransactionId = finalTx.id,
@@ -741,6 +748,10 @@ class SpendSenseRepository(
                 isDuplicate = false
             )
         )
+    }
+
+    fun emitInboxImportCompleted(result: InboxImportResult) {
+        _events.tryEmit(BackendEvent.InboxImportCompleted(result))
     }
 
     // -------------------------------------------------------------------------

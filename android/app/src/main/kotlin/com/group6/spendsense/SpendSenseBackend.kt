@@ -9,6 +9,7 @@ import com.group6.spendsense.domain.classifier.HybridExpenseClassifier
 import com.group6.spendsense.domain.classifier.TfliteExpenseClassifier
 import com.group6.spendsense.security.DatabasePassphraseProvider
 import com.group6.spendsense.security.KeyStoreManager
+import com.group6.spendsense.telephony.SmsInboxScanner
 import com.group6.spendsense.telephony.SmsIngestionPipeline
 import com.group6.spendsense.telephony.SmsRegexParser
 import com.group6.spendsense.viewmodel.SpendSenseViewModel
@@ -52,9 +53,16 @@ class SpendSenseBackend private constructor(appContext: Context) {
         repository = repository
     )
 
+    val smsInboxScanner: SmsInboxScanner = SmsInboxScanner(
+        appContext = appContext,
+        parser = smsParser,
+        repository = repository
+    )
+
     val viewModel: SpendSenseViewModel = SpendSenseViewModel(
         repository = repository,
-        smsPipeline = smsIngestionPipeline
+        smsPipeline = smsIngestionPipeline,
+        smsInboxScanner = smsInboxScanner
     )
 
     companion object {

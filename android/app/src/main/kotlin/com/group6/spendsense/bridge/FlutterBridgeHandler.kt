@@ -132,6 +132,10 @@ class FlutterBridgeHandler(
                 mainHandler.post {
                     result.error(ChannelContract.ERR_INVALID_ARGUMENT, e.message, null)
                 }
+            } catch (e: SecurityException) {
+                mainHandler.post {
+                    result.error(ChannelContract.ERR_PERMISSION_DENIED, e.message, null)
+                }
             } catch (e: NotImplementedError) {
                 mainHandler.post { result.notImplemented() }
             } catch (e: Exception) {
@@ -318,6 +322,14 @@ class FlutterBridgeHandler(
                 val timestamp = call.longArg("timestamp") ?: System.currentTimeMillis()
                 PayloadSerializer.smsIngestionResultToMap(
                     viewModel.simulateSms(sender, body, timestamp)
+                )
+            }
+
+            ChannelContract.METHOD_IMPORT_INBOX_SMS -> {
+                val lookbackDays = call.intArg("lookbackDays") ?: 30
+                val maxMessages = call.intArg("maxMessages") ?: 500
+                PayloadSerializer.inboxImportResultToMap(
+                    viewModel.importInboxSms(lookbackDays, maxMessages)
                 )
             }
 

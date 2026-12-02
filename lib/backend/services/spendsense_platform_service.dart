@@ -340,6 +340,22 @@ class SpendSensePlatformService {
     return SmsIngestionResultModel.fromMap(result!);
   }
 
+  /// User-initiated offline scan of historical SMS receipts from the device inbox.
+  /// Personal/non-financial SMS are discarded in RAM without being persisted or logged.
+  Future<InboxImportResultModel> importInboxSms({
+    int lookbackDays = 30,
+    int maxMessages = 500,
+  }) async {
+    final result = await _methodChannel.invokeMethod<Map<Object?, Object?>>(
+      'importInboxSms',
+      {
+        'lookbackDays': lookbackDays,
+        'maxMessages': maxMessages,
+      },
+    );
+    return InboxImportResultModel.fromMap(result!);
+  }
+
   Future<int> seedBenchmarkData({int count = 500}) async {
     final result = await _methodChannel.invokeMethod<int>(
       'seedBenchmarkData',

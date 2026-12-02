@@ -12,6 +12,7 @@ enum class TransactionType {
 
 enum class TransactionSource {
     SMS_AUTO,
+    SMS_INBOX_IMPORT,
     SMS_SIMULATED,
     MANUAL;
 

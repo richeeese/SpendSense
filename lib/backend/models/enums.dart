@@ -15,6 +15,7 @@ enum TransactionType {
 
 enum TransactionSource {
   smsAuto('SMS_AUTO'),
+  smsInboxImport('SMS_INBOX_IMPORT'),
   smsSimulated('SMS_SIMULATED'),
   manual('MANUAL');
 
