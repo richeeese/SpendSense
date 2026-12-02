@@ -1,122 +1,532 @@
-import 'package:material_ui/material_ui.dart';
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:spendsense/backend/spendsense_backend.dart';
 
 void main() {
   runApp(const MyApp());
 }
 
+/// Temporary Backend Debug Harness for verifying SpendSense's native Kotlin core
+/// on a physical Android device or AVD. Safe for the UI/UX team to replace once
+/// frontend integration begins.
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
-  // This widget is the root of your application.
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'SpendSense Backend Harness',
+      debugShowCheckedModeBanner: false,
       theme: ThemeData(
-        // This is the theme of your application.
-        //
-        // TRY THIS: Try running your application with "flutter run". You'll see
-        // the application has a purple toolbar. Then, without quitting the app,
-        // try changing the seedColor in the colorScheme below to Colors.green
-        // and then invoke "hot reload" (save your changes or press the "hot
-        // reload" button in a Flutter-supported IDE, or press "r" if you used
-        // the command line to start the app).
-        //
-        // Notice that the counter didn't reset back to zero; the application
-        // state is not lost during the reload. To reset the state, use hot
-        // restart instead.
-        //
-        // This works for code too, not just values: Most code changes can be
-        // tested with just a hot reload.
-        colorScheme: .fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F766E)),
+        useMaterial3: true,
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const BackendDebugHomePage(),
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  // This widget is the home page of your application. It is stateful, meaning
-  // that it has a State object (defined below) that contains fields that affect
-  // how it looks.
-
-  // This class is the configuration for the state. It holds the values (in this
-  // case the title) provided by the parent (in this case the App widget) and
-  // used by the build method of the State. Fields in a Widget subclass are
-  // always marked "final".
-
-  final String title;
+class BackendDebugHomePage extends StatefulWidget {
+  const BackendDebugHomePage({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<BackendDebugHomePage> createState() => _BackendDebugHomePageState();
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  int _counter = 0;
+class _BackendDebugHomePageState extends State<BackendDebugHomePage> {
+  final _backend = SpendSensePlatformService.instance;
+  StreamSubscription<SpendSenseEvent>? _eventSub;
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+  DashboardSummaryModel? _dashboard;
+  BackendDiagnosticsModel? _diagnostics;
+  PermissionStatusModel? _permissions;
+  List<TransactionModel> _transactions = const [];
+  List<SampleSmsTemplateModel> _templates = const [];
+  final List<String> _eventLog = [];
+
+  bool _loading = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _subscribeEvents();
+    _refreshAll();
+  }
+
+  @override
+  void dispose() {
+    _eventSub?.cancel();
+    super.dispose();
+  }
+
+  void _subscribeEvents() {
+    _eventSub = _backend.events.listen(
+      (event) {
+        final summary = switch (event) {
+          TransactionIngestedEvent(:final transaction, :final totalLatencyMs) =>
+            'INGESTED ${transaction.type.wireValue} ₱${transaction.amount.toStringAsFixed(2)} '
+                '• ${transaction.merchant} (${transaction.category.displayName}) '
+                '[${totalLatencyMs.toStringAsFixed(1)} ms]',
+          BudgetAlertEvent(:final budgetStatus) =>
+            'BUDGET ${budgetStatus.severity.wireValue}: ${budgetStatus.budget.name} '
+                '(${budgetStatus.utilizationPercent.toStringAsFixed(0)}%)',
+          WalletUpdatedEvent(:final wallet) =>
+            'WALLET ${wallet.name} → ₱${wallet.balance.toStringAsFixed(2)}',
+          SmsIgnoredEvent(:final senderId, :final reason) =>
+            'IGNORED ($senderId): $reason',
+          TransactionUpdatedEvent(:final transaction) =>
+            'UPDATED tx #${transaction.id}',
+          TransactionDeletedEvent(:final transactionId) =>
+            'DELETED tx #$transactionId',
+          DataClearedEvent() => 'DATA CLEARED',
+          UnknownBackendEvent(:final eventType) => 'EVENT $eventType',
+        };
+        if (!mounted) return;
+        setState(() {
+          _eventLog.insert(0, summary);
+          if (_eventLog.length > 20) _eventLog.removeLast();
+        });
+        _refreshAll(silent: true);
+      },
+      onError: (Object err) {
+        if (!mounted) return;
+        setState(() => _error = 'EventChannel error: $err');
+      },
+    );
+  }
+
+  Future<void> _refreshAll({bool silent = false}) async {
+    if (!silent && mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
+    try {
+      final results = await Future.wait([
+        _backend.getDashboardSummary(period: BudgetPeriod.weekly),
+        _backend.getDiagnostics(),
+        _backend.checkPermissions(),
+        _backend.getTransactions(limit: 25),
+        _backend.getSampleSmsTemplates(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _dashboard = results[0] as DashboardSummaryModel;
+        _diagnostics = results[1] as BackendDiagnosticsModel;
+        _permissions = results[2] as PermissionStatusModel;
+        _transactions = results[3] as List<TransactionModel>;
+        _templates = results[4] as List<SampleSmsTemplateModel>;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _loading = false;
+      });
+    }
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _simulateTemplate(SampleSmsTemplateModel tpl) async {
+    try {
+      final res = await _backend.simulateSms(
+        sender: tpl.sender,
+        body: tpl.body,
+      );
+      if (res.accepted) {
+        final tx = res.transaction!;
+        _showSnack(
+          'Parsed ${tx.merchant} (₱${tx.amount.toStringAsFixed(2)}, '
+          '${tx.category.displayName}) in ${res.totalLatencyMs.toStringAsFixed(1)} ms',
+        );
+      } else {
+        _showSnack('Ignored: ${res.ignoredReason}');
+      }
+      await _refreshAll(silent: true);
+    } catch (e) {
+      _showSnack('Error: $e');
+    }
+  }
+
+  Future<void> _addSampleManualCash() async {
+    final wallets = _dashboard?.wallets ?? const [];
+    if (wallets.isEmpty) return;
+    final cashWallet = wallets.firstWhere(
+      (w) => w.type == WalletType.cash,
+      orElse: () => wallets.first,
+    );
+    final res = await _backend.addManualTransaction(
+      walletId: cashWallet.id,
+      amount: 75.0,
+      type: TransactionType.outflow,
+      category: ExpenseCategory.food,
+      merchant: 'Campus Canteen',
+      note: 'Manual cash test',
+    );
+    _showSnack(
+      'Added manual ₱${res.transaction.amount.toStringAsFixed(2)} '
+      '(${res.triggeredAlerts.length} budget alert(s))',
+    );
+    await _refreshAll(silent: true);
+  }
+
+  Future<void> _createSampleFoodBudget() async {
+    final status = await _backend.upsertBudget(
+      name: 'Weekly Food Budget',
+      category: ExpenseCategory.food,
+      limitAmount: 500.0,
+      period: BudgetPeriod.weekly,
+      warningThresholdPercent: 80.0,
+      criticalThresholdPercent: 100.0,
+    );
+    _showSnack(
+      'Budget saved: ${status.budget.name} '
+      '(${status.utilizationPercent.toStringAsFixed(0)}% used)',
+    );
+    await _refreshAll(silent: true);
+  }
+
+  Future<void> _inspectDecryptedSms(TransactionModel tx) async {
+    final raw = await _backend.decryptRawSms(tx.id);
+    if (!mounted) return;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(tx.merchant),
+        content: SelectableText(
+          'Category: ${tx.category.displayName}\n'
+          'Source: ${tx.source.wireValue}\n'
+          'Confidence: ${(tx.confidence * 100).toStringAsFixed(0)}%\n'
+          'Latency: ${tx.processingLatencyMs.toStringAsFixed(2)} ms\n'
+          'Ref: ${tx.referenceId ?? "N/A"}\n\n'
+          'Decrypted Raw SMS (KeyStore AES-256-GCM):\n'
+          '${raw ?? "(Manual entry — no raw SMS)"}',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    // This method is rerun every time setState is called, for instance as done
-    // by the _incrementCounter method above.
-    //
-    // The Flutter framework has been optimized to make rerunning build methods
-    // fast, so that you can just rebuild anything that needs updating rather
-    // than having to individually change instances of widgets.
+    final diag = _diagnostics;
+    final perms = _permissions;
+    final dash = _dashboard;
+
     return Scaffold(
       appBar: AppBar(
-        // TRY THIS: Try changing the color here to a specific color (to
-        // Colors.amber, perhaps?) and trigger a hot reload to see the AppBar
-        // change color while the other colors stay the same.
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        // Here we take the value from the MyHomePage object that was created by
-        // the App.build method, and use it to set our appbar title.
-        title: Text(widget.title),
+        title: const Text('SpendSense Backend Harness'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Refresh',
+            onPressed: () => _refreshAll(),
+          ),
+        ],
       ),
-      body: Center(
-        // Center is a layout widget. It takes a single child and positions it
-        // in the middle of the parent.
-        child: Column(
-          // Column is also a layout widget. It takes a list of children and
-          // arranges them vertically. By default, it sizes itself to fit its
-          // children horizontally, and tries to be as tall as its parent.
-          //
-          // Column has various properties to control how it sizes itself and
-          // how it positions its children. Here we use mainAxisAlignment to
-          // center the children vertically; the main axis here is the vertical
-          // axis because Columns are vertical (the cross axis would be
-          // horizontal).
-          //
-          // TRY THIS: Invoke "debug painting" (choose the "Toggle Debug Paint"
-          // action in the IDE, or press "p" in the console), to see the
-          // wireframe for each widget.
-          mainAxisAlignment: .center,
-          children: [
-            const Text('You have pushed the button this many times:'),
-            Text(
-              '$_counter',
-              style: Theme.of(context).textTheme.headlineMedium,
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: _refreshAll,
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  if (_error != null)
+                    Card(
+                      color: Theme.of(context).colorScheme.errorContainer,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Text(_error!),
+                      ),
+                    ),
+
+                  // 1. Diagnostics & Security Status
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Security & Performance Diagnostics',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 6),
+                          if (diag != null) ...[
+                            Text('Encrypted DB: ${diag.encryptionActive ? "YES" : "NO"} (${diag.encryptionCipher})'),
+                            Text('KeyStore Hardware-Backed: ${diag.keyStoreHardwareBacked ? "YES" : "NO (Software/Emulator)"}'),
+                            Text('Classifier: ${diag.classifierBackend}'),
+                            Text(
+                              'Latency: last ${diag.lastIngestionLatencyMs.toStringAsFixed(2)} ms | '
+                              'avg ${diag.averageIngestionLatencyMs.toStringAsFixed(2)} ms '
+                              '(${diag.ingestionSampleCount} samples)',
+                            ),
+                            Text('Total Rows: ${diag.totalTransactions} tx • ${diag.totalWallets} wallets • ${diag.activeBudgets} budgets'),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // 2. Permissions
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Android Permissions (API ${perms?.androidSdkInt ?? "?"})',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              FilledButton.tonalIcon(
+                                icon: Icon(
+                                  perms?.allSmsPermissionsGranted == true
+                                      ? Icons.check_circle
+                                      : Icons.sms,
+                                ),
+                                label: Text(
+                                  perms?.allSmsPermissionsGranted == true
+                                      ? 'SMS Granted'
+                                      : 'Request SMS Permission',
+                                ),
+                                onPressed: () async {
+                                  await _backend.requestSmsPermissions();
+                                  await _refreshAll(silent: true);
+                                },
+                              ),
+                              FilledButton.tonalIcon(
+                                icon: Icon(
+                                  perms?.notificationsGranted == true
+                                      ? Icons.check_circle
+                                      : Icons.notifications,
+                                ),
+                                label: Text(
+                                  perms?.notificationsGranted == true
+                                      ? 'Notifications Granted'
+                                      : 'Request Notifications',
+                                ),
+                                onPressed: () async {
+                                  await _backend.requestNotificationPermission();
+                                  await _refreshAll(silent: true);
+                                },
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // 3. Wallets & Weekly Summary
+                  if (dash != null)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Total Balance: ₱${dash.totalBalance.toStringAsFixed(2)}',
+                              style: Theme.of(context).textTheme.titleMedium,
+                            ),
+                            Text(
+                              'Weekly Inflow: +₱${dash.periodInflow.toStringAsFixed(2)}  |  '
+                              'Outflow: -₱${dash.periodOutflow.toStringAsFixed(2)}',
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: dash.wallets
+                                  .map(
+                                    (w) => Chip(
+                                      label: Text(
+                                        '${w.name}: ₱${w.balance.toStringAsFixed(2)}',
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                            if (dash.budgetStatuses.isNotEmpty) ...[
+                              const Divider(),
+                              ...dash.budgetStatuses.map(
+                                (b) => Text(
+                                  'Budget "${b.budget.name}": '
+                                  '₱${b.spentAmount.toStringAsFixed(2)} / '
+                                  '₱${b.budget.limitAmount.toStringAsFixed(2)} '
+                                  '(${b.utilizationPercent.toStringAsFixed(0)}% • ${b.severity.wireValue})',
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  // 4. Quick Backend Actions
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Quick Backend Actions',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              ElevatedButton(
+                                onPressed: _addSampleManualCash,
+                                child: const Text('+ Manual ₱75 Food'),
+                              ),
+                              ElevatedButton(
+                                onPressed: _createSampleFoodBudget,
+                                child: const Text('Set ₱500 Food Budget'),
+                              ),
+                              OutlinedButton(
+                                onPressed: () async {
+                                  final n = await _backend.seedBenchmarkData(count: 500);
+                                  _showSnack('Seeded $n benchmark rows');
+                                  await _refreshAll(silent: true);
+                                },
+                                child: const Text('Seed 500 Rows'),
+                              ),
+                              OutlinedButton(
+                                onPressed: () async {
+                                  await _backend.clearAllData();
+                                  _showSnack('Cleared DB & reseeded default wallets');
+                                  await _refreshAll(silent: true);
+                                },
+                                child: const Text('Clear Data'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // 5. Built-in SMS Simulator Drawer Controls
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'SMS Simulator (Tap to Inject Through Kotlin Pipeline)',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: _templates
+                                .map(
+                                  (tpl) => ActionChip(
+                                    label: Text(tpl.label),
+                                    onPressed: () => _simulateTemplate(tpl),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  // 6. Live EventChannel Log
+                  if (_eventLog.isNotEmpty)
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Live EventChannel Stream',
+                              style: TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 6),
+                            ..._eventLog.take(6).map(
+                              (line) => Text(
+                                '• $line',
+                                style: const TextStyle(fontSize: 12),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                  // 7. Recent Transactions
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Recent Transactions (${_transactions.length}) — Tap to Decrypt SMS',
+                            style: const TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          const SizedBox(height: 6),
+                          if (_transactions.isEmpty)
+                            const Text('No transactions yet. Tap an SMS Simulator chip above.')
+                          else
+                            ..._transactions.map(
+                              (tx) => ListTile(
+                                dense: true,
+                                contentPadding: EdgeInsets.zero,
+                                title: Text(tx.merchant),
+                                subtitle: Text(
+                                  '${tx.category.displayName} • ${tx.source.wireValue}'
+                                  '${tx.needsReview ? " • NEEDS REVIEW" : ""}',
+                                ),
+                                trailing: Text(
+                                  '${tx.type == TransactionType.inflow ? "+" : "-"}₱${tx.amount.toStringAsFixed(2)}',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: tx.type == TransactionType.inflow
+                                        ? Colors.green.shade700
+                                        : Colors.red.shade700,
+                                  ),
+                                ),
+                                onTap: () => _inspectDecryptedSms(tx),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
-      ),
     );
   }
 }
