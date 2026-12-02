@@ -66,7 +66,8 @@ class EmeraldGlassAnalytics extends StatelessWidget {
                     ),
 
                     // Frosted period selector pills
-                    Padding(
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
                       padding: const EdgeInsets.symmetric(horizontal: 18),
                       child: Row(
                         children: [

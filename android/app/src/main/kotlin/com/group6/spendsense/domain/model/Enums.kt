@@ -54,7 +54,8 @@ enum class ExpenseCategory(val displayName: String) {
 enum class BudgetPeriod {
     DAILY,
     WEEKLY,
-    MONTHLY;
+    MONTHLY,
+    ALL_TIME;
 
     companion object {
         fun fromWire(value: String?): BudgetPeriod =

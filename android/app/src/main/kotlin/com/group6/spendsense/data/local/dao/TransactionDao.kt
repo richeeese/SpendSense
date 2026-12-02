@@ -135,6 +135,34 @@ interface TransactionDao {
     @Query("DELETE FROM transactions WHERE id = :id")
     suspend fun deleteById(id: Long)
 
+    @Query(
+        """
+        SELECT * FROM transactions
+        WHERE source NOT IN ('SMS_AUTO', 'SMS_INBOX_IMPORT')
+          AND (
+            source = 'SMS_SIMULATED'
+            OR referenceId LIKE 'BENCH-%'
+            OR note LIKE '%[DEMO]%'
+            OR (source = 'MANUAL' AND note IN ('Silog lunch', 'Round-trip commute', 'Monthly music plan'))
+          )
+        """
+    )
+    suspend fun getFakeTransactions(): List<TransactionEntity>
+
+    @Query(
+        """
+        DELETE FROM transactions
+        WHERE source NOT IN ('SMS_AUTO', 'SMS_INBOX_IMPORT')
+          AND (
+            source = 'SMS_SIMULATED'
+            OR referenceId LIKE 'BENCH-%'
+            OR note LIKE '%[DEMO]%'
+            OR (source = 'MANUAL' AND note IN ('Silog lunch', 'Round-trip commute', 'Monthly music plan'))
+          )
+        """
+    )
+    suspend fun deleteFakeTransactions(): Int
+
     @Query("DELETE FROM transactions")
     suspend fun deleteAll()
 }

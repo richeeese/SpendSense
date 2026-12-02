@@ -48,6 +48,11 @@ sealed class SpendSenseEvent {
             payload['wallet'] as Map<Object?, Object?>,
           ),
         );
+      case 'WALLET_DELETED':
+        return WalletDeletedEvent(
+          timestamp: ts,
+          walletId: ((payload['walletId'] as num?) ?? 0).toInt(),
+        );
       case 'BUDGET_ALERT':
         return BudgetAlertEvent(
           timestamp: ts,
@@ -124,6 +129,15 @@ final class WalletUpdatedEvent extends SpendSenseEvent {
   });
 
   final WalletModel wallet;
+}
+
+final class WalletDeletedEvent extends SpendSenseEvent {
+  const WalletDeletedEvent({
+    required super.timestamp,
+    required this.walletId,
+  });
+
+  final int walletId;
 }
 
 final class BudgetAlertEvent extends SpendSenseEvent {

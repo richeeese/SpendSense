@@ -73,7 +73,8 @@ enum ExpenseCategory {
 enum BudgetPeriod {
   daily('DAILY'),
   weekly('WEEKLY'),
-  monthly('MONTHLY');
+  monthly('MONTHLY'),
+  allTime('ALL_TIME');
 
   const BudgetPeriod(this.wireValue);
   final String wireValue;

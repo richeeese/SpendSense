@@ -170,6 +170,9 @@ object PayloadSerializer {
             is BackendEvent.WalletUpdated -> mapOf(
                 "wallet" to walletToMap(event.wallet)
             )
+            is BackendEvent.WalletDeleted -> mapOf(
+                "walletId" to event.walletId
+            )
             is BackendEvent.BudgetAlertTriggered -> mapOf(
                 "budgetStatus" to budgetStatusToMap(event.budgetStatus),
                 "triggeringTransactionId" to event.triggeringTransactionId

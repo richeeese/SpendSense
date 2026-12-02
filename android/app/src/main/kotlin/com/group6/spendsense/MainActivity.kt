@@ -18,8 +18,8 @@ import io.flutter.embedding.engine.FlutterEngine
 class MainActivity : FlutterActivity(), PermissionBridge {
 
     private var bridgeHandler: FlutterBridgeHandler? = null
-    private var pendingSmsPermissionCallback: ((Map<String, Any?>) -> Unit)? = null
-    private var pendingNotificationPermissionCallback: ((Map<String, Any?>) -> Unit)? = null
+    private val pendingSmsPermissionCallbacks = mutableListOf<(Map<String, Any?>) -> Unit>()
+    private val pendingNotificationPermissionCallbacks = mutableListOf<(Map<String, Any?>) -> Unit>()
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -33,9 +33,17 @@ class MainActivity : FlutterActivity(), PermissionBridge {
     }
 
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        pendingSmsPermissionCallbacks.clear()
+        pendingNotificationPermissionCallbacks.clear()
         bridgeHandler?.detach()
         bridgeHandler = null
         super.cleanUpFlutterEngine(flutterEngine)
+    }
+
+    override fun onDestroy() {
+        pendingSmsPermissionCallbacks.clear()
+        pendingNotificationPermissionCallbacks.clear()
+        super.onDestroy()
     }
 
     // -------------------------------------------------------------------------
@@ -76,16 +84,18 @@ class MainActivity : FlutterActivity(), PermissionBridge {
             callback(status)
             return
         }
-        pendingSmsPermissionCallback?.invoke(status)
-        pendingSmsPermissionCallback = callback
-        ActivityCompat.requestPermissions(
-            this,
-            arrayOf(
-                Manifest.permission.RECEIVE_SMS,
-                Manifest.permission.READ_SMS
-            ),
-            REQUEST_CODE_SMS_PERMISSIONS
-        )
+        val alreadyInFlight = pendingSmsPermissionCallbacks.isNotEmpty()
+        pendingSmsPermissionCallbacks.add(callback)
+        if (!alreadyInFlight) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(
+                    Manifest.permission.RECEIVE_SMS,
+                    Manifest.permission.READ_SMS
+                ),
+                REQUEST_CODE_SMS_PERMISSIONS
+            )
+        }
     }
 
     override fun requestNotificationPermission(callback: (Map<String, Any?>) -> Unit) {
@@ -94,13 +104,15 @@ class MainActivity : FlutterActivity(), PermissionBridge {
             callback(status)
             return
         }
-        pendingNotificationPermissionCallback?.invoke(status)
-        pendingNotificationPermissionCallback = callback
-        ActivityCompat.requestPermissions(
-            this,
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            REQUEST_CODE_NOTIFICATION_PERMISSION
-        )
+        val alreadyInFlight = pendingNotificationPermissionCallbacks.isNotEmpty()
+        pendingNotificationPermissionCallbacks.add(callback)
+        if (!alreadyInFlight) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQUEST_CODE_NOTIFICATION_PERMISSION
+            )
+        }
     }
 
     override fun onRequestPermissionsResult(
@@ -111,14 +123,16 @@ class MainActivity : FlutterActivity(), PermissionBridge {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         when (requestCode) {
             REQUEST_CODE_SMS_PERMISSIONS -> {
-                val cb = pendingSmsPermissionCallback
-                pendingSmsPermissionCallback = null
-                cb?.invoke(getPermissionStatus())
+                val callbacks = pendingSmsPermissionCallbacks.toList()
+                pendingSmsPermissionCallbacks.clear()
+                val updatedStatus = getPermissionStatus()
+                callbacks.forEach { it(updatedStatus) }
             }
             REQUEST_CODE_NOTIFICATION_PERMISSION -> {
-                val cb = pendingNotificationPermissionCallback
-                pendingNotificationPermissionCallback = null
-                cb?.invoke(getPermissionStatus())
+                val callbacks = pendingNotificationPermissionCallbacks.toList()
+                pendingNotificationPermissionCallbacks.clear()
+                val updatedStatus = getPermissionStatus()
+                callbacks.forEach { it(updatedStatus) }
             }
         }
     }

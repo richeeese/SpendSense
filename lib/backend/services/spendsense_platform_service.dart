@@ -364,6 +364,16 @@ class SpendSensePlatformService {
     return result ?? 0;
   }
 
+  /// Atomically deletes all fake/simulated/demo/benchmark transactions in a single
+  /// native SQLite transaction while reversing their net wallet balance deltas.
+  /// Real scanned SMS (`SMS_AUTO`, `SMS_INBOX_IMPORT`) and normal manual entries are kept.
+  Future<int> clearFakeTransactions() async {
+    final result = await _methodChannel.invokeMethod<int>(
+      'clearFakeTransactions',
+    );
+    return result ?? 0;
+  }
+
   Future<bool> clearAllData({bool reseedDefaults = true}) async {
     final result = await _methodChannel.invokeMethod<bool>(
       'clearAllData',

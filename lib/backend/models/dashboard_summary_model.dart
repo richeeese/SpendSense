@@ -53,6 +53,13 @@ class DashboardSummaryModel {
   final List<CategoryTotalModel> categoryBreakdown;
   final List<BudgetStatusModel> budgetStatuses;
 
+  static const int _maxDartEpochMillis = 8640000000000000;
+
+  static DateTime _safeEpochMillis(int millis) {
+    final clamped = millis.clamp(-_maxDartEpochMillis, _maxDartEpochMillis);
+    return DateTime.fromMillisecondsSinceEpoch(clamped);
+  }
+
   factory DashboardSummaryModel.fromMap(Map<Object?, Object?> map) {
     final rawWallets = (map['wallets'] as List<Object?>?) ?? const [];
     final rawCategories =
@@ -64,10 +71,10 @@ class DashboardSummaryModel {
       periodInflow: ((map['periodInflow'] as num?) ?? 0.0).toDouble(),
       periodOutflow: ((map['periodOutflow'] as num?) ?? 0.0).toDouble(),
       netCashFlow: ((map['netCashFlow'] as num?) ?? 0.0).toDouble(),
-      periodStart: DateTime.fromMillisecondsSinceEpoch(
+      periodStart: _safeEpochMillis(
         ((map['periodStartMillis'] as num?) ?? 0).toInt(),
       ),
-      periodEnd: DateTime.fromMillisecondsSinceEpoch(
+      periodEnd: _safeEpochMillis(
         ((map['periodEndMillis'] as num?) ?? 0).toInt(),
       ),
       totalTransactionCount:

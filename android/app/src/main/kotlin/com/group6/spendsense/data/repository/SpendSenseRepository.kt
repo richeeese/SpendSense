@@ -56,6 +56,7 @@ class SpendSenseRepository(
     private val budgetDao = database.budgetDao()
 
     private val seedMutex = Mutex()
+    private val smsIngestionMutex = Mutex()
     private val latencySamplesMs = CopyOnWriteArrayList<Double>()
 
     private val _events = MutableSharedFlow<BackendEvent>(
@@ -95,6 +96,7 @@ class SpendSenseRepository(
         providerTag: String? = null
     ): WalletEntity {
         ensureDefaultWalletsSeeded()
+        requireFinite(initialBalance, "Initial balance")
         val now = System.currentTimeMillis()
         val cleanName = name.trim()
         require(cleanName.isNotEmpty()) { "Wallet name cannot be empty" }
@@ -120,6 +122,7 @@ class SpendSenseRepository(
 
     suspend fun updateWalletBalance(walletId: Long, newBalance: Double): WalletEntity {
         ensureDefaultWalletsSeeded()
+        requireFinite(newBalance, "Wallet balance")
         val existing = walletDao.getById(walletId)
             ?: throw IllegalArgumentException("Wallet not found: $walletId")
         val now = System.currentTimeMillis()
@@ -136,6 +139,9 @@ class SpendSenseRepository(
         balance: Double? = null
     ): WalletEntity {
         ensureDefaultWalletsSeeded()
+        if (balance != null) {
+            requireFinite(balance, "Wallet balance")
+        }
         val existing = walletDao.getById(walletId)
             ?: throw IllegalArgumentException("Wallet not found: $walletId")
         val updated = existing.copy(
@@ -153,6 +159,7 @@ class SpendSenseRepository(
         val existing = walletDao.getById(walletId) ?: return false
         require(!existing.isDefault) { "Default wallets cannot be deleted" }
         walletDao.deleteById(walletId)
+        _events.tryEmit(BackendEvent.WalletDeleted(walletId))
         return true
     }
 
@@ -168,19 +175,98 @@ class SpendSenseRepository(
         suppressEvents: Boolean = false
     ): SmsIngestionResult {
         ensureDefaultWalletsSeeded()
+        requireFinite(parsed.amount, "Parsed SMS amount")
+        require(parsed.amount > 0.0) { "Parsed SMS amount must be positive" }
 
-        // Deduplication check: prevent double-counting duplicate/re-delivered SMS receipts
-        val duplicate = if (!parsed.referenceId.isNullOrBlank()) {
-            transactionDao.findDuplicateByReference(parsed.referenceId, parsed.amount)
-        } else {
-            transactionDao.findRecentDuplicate(
-                senderId = parsed.senderId,
-                amount = parsed.amount,
-                timestamp = parsed.timestamp
-            )
+        // Defense-in-depth: encrypt raw SMS string with hardware-backed KeyStore AES-256-GCM
+        // in addition to full-database SQLCipher encryption.
+        val preview = parsed.rawMessage
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .take(120)
+
+        var duplicateTx: TransactionEntity? = null
+        var savedTransaction: TransactionEntity? = null
+        var updatedWallet: WalletEntity? = null
+
+        // Serialize SMS deduplication + insertion so concurrent live broadcasts and inbox
+        // scans can never race and double-insert the same SMS receipt.
+        smsIngestionMutex.withLock {
+            val existingDuplicate = findDuplicateTransaction(parsed)
+            if (existingDuplicate != null) {
+                duplicateTx = existingDuplicate
+            } else {
+                val encryptedRawSms = runCatching {
+                    keyStoreManager.encryptText(parsed.rawMessage)
+                }.getOrNull()
+
+                val now = System.currentTimeMillis()
+                val delta = signedAmount(parsed.amount, parsed.type)
+
+                database.withTransaction {
+                    // Re-check inside the SQLite transaction for strict atomicity
+                    val txDuplicate = findDuplicateTransaction(parsed)
+                    if (txDuplicate != null) {
+                        duplicateTx = txDuplicate
+                        return@withTransaction
+                    }
+
+                    // Resolve target wallet (exact provider match -> wallet tag -> Bank fallback)
+                    val targetWallet = resolveWalletForProvider(parsed.normalizedProvider)
+                    val preliminaryLatencyMs = (System.nanoTime() - pipelineStartNanos) / 1_000_000.0
+                    val entity = TransactionEntity(
+                        walletId = targetWallet.id,
+                        amount = parsed.amount,
+                        currency = parsed.currency,
+                        type = parsed.type,
+                        category = parsed.category,
+                        merchant = parsed.merchant,
+                        note = if (parsed.needsReview) "Flagged for quick review" else null,
+                        referenceId = parsed.referenceId,
+                        source = source,
+                        senderId = parsed.senderId,
+                        rawSmsEncrypted = encryptedRawSms,
+                        rawSmsPreview = preview,
+                        remainingBalance = parsed.remainingBalance,
+                        timestamp = parsed.timestamp,
+                        needsReview = parsed.needsReview,
+                        confidence = parsed.confidence,
+                        processingLatencyMs = preliminaryLatencyMs,
+                        simSubscriptionId = parsed.simSubscriptionId,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+
+                    val insertedId = transactionDao.insert(entity)
+
+                    // Only reconcile wallet balance directly from remainingBalance on live SMS_AUTO
+                    // when the SMS is at least as recent as the wallet's last update. Simulated and
+                    // historical inbox imports always apply +/- deltas so they never corrupt real
+                    // balances and reverse cleanly on Clear Fake Data.
+                    val shouldReconcileBalance = source == TransactionSource.SMS_AUTO &&
+                        parsed.remainingBalance != null &&
+                        parsed.remainingBalance.isFinite() &&
+                        targetWallet.providerTag.equals(parsed.normalizedProvider, ignoreCase = true) &&
+                        parsed.timestamp >= targetWallet.updatedAt
+
+                    if (shouldReconcileBalance) {
+                        walletDao.setBalance(targetWallet.id, parsed.remainingBalance!!, now)
+                    } else {
+                        walletDao.adjustBalance(targetWallet.id, delta, now)
+                    }
+
+                    val finalLatencyMs = (System.nanoTime() - pipelineStartNanos) / 1_000_000.0
+                    val persisted = entity.copy(id = insertedId, processingLatencyMs = finalLatencyMs)
+                    transactionDao.update(persisted)
+
+                    updatedWallet = walletDao.getById(targetWallet.id)
+                    savedTransaction = persisted
+                }
+            }
         }
 
-        if (duplicate != null) {
+        val dup = duplicateTx
+        if (dup != null) {
             val totalLatencyMs = (System.nanoTime() - pipelineStartNanos) / 1_000_000.0
             if (!suppressEvents) {
                 _events.tryEmit(
@@ -195,79 +281,16 @@ class SpendSenseRepository(
                 accepted = false,
                 ignoredReason = "Duplicate transaction already recorded",
                 isDuplicate = true,
-                transaction = duplicate,
+                transaction = dup,
                 totalLatencyMs = totalLatencyMs,
                 parsingLatencyMs = parsed.parsingDurationMs,
                 classificationLatencyMs = parsed.classificationDurationMs
             )
         }
 
-        // Resolve target wallet (exact provider match -> wallet tag -> Bank fallback)
-        val targetWallet = resolveWalletForProvider(parsed.normalizedProvider)
-
-        // Defense-in-depth: encrypt raw SMS string with hardware-backed KeyStore AES-256-GCM
-        // in addition to full-database SQLCipher encryption.
-        val encryptedRawSms = runCatching {
-            keyStoreManager.encryptText(parsed.rawMessage)
-        }.getOrNull()
-
-        val preview = parsed.rawMessage
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .take(120)
-
-        val now = System.currentTimeMillis()
-        val delta = signedAmount(parsed.amount, parsed.type)
-
-        var savedTransaction: TransactionEntity? = null
-        var updatedWallet: WalletEntity? = null
-
-        database.withTransaction {
-            val preliminaryLatencyMs = (System.nanoTime() - pipelineStartNanos) / 1_000_000.0
-            val entity = TransactionEntity(
-                walletId = targetWallet.id,
-                amount = parsed.amount,
-                currency = parsed.currency,
-                type = parsed.type,
-                category = parsed.category,
-                merchant = parsed.merchant,
-                note = if (parsed.needsReview) "Flagged for quick review" else null,
-                referenceId = parsed.referenceId,
-                source = source,
-                senderId = parsed.senderId,
-                rawSmsEncrypted = encryptedRawSms,
-                rawSmsPreview = preview,
-                remainingBalance = parsed.remainingBalance,
-                timestamp = parsed.timestamp,
-                needsReview = parsed.needsReview,
-                confidence = parsed.confidence,
-                processingLatencyMs = preliminaryLatencyMs,
-                simSubscriptionId = parsed.simSubscriptionId,
-                createdAt = now,
-                updatedAt = now
-            )
-
-            val insertedId = transactionDao.insert(entity)
-
-            // Sync wallet balance: if SMS reports authoritative remaining balance AND wallet is
-            // e-wallet/bank with matching tag, reconcile; otherwise apply atomic delta.
-            if (parsed.remainingBalance != null &&
-                targetWallet.providerTag.equals(parsed.normalizedProvider, ignoreCase = true)
-            ) {
-                walletDao.setBalance(targetWallet.id, parsed.remainingBalance, now)
-            } else {
-                walletDao.adjustBalance(targetWallet.id, delta, now)
-            }
-
-            updatedWallet = walletDao.getById(targetWallet.id)
-            savedTransaction = entity.copy(id = insertedId)
-        }
-
-        val finalLatencyMs = (System.nanoTime() - pipelineStartNanos) / 1_000_000.0
+        val finalTx = savedTransaction!!
+        val finalLatencyMs = finalTx.processingLatencyMs
         recordLatencySample(finalLatencyMs)
-
-        val finalTx = savedTransaction!!.copy(processingLatencyMs = finalLatencyMs)
-        transactionDao.update(finalTx)
 
         // Broadcast real-time events to MVVM ViewModel & Flutter EventChannel
         if (!suppressEvents) {
@@ -302,6 +325,18 @@ class SpendSenseRepository(
         )
     }
 
+    private suspend fun findDuplicateTransaction(parsed: ParsedSmsTransaction): TransactionEntity? {
+        return if (!parsed.referenceId.isNullOrBlank()) {
+            transactionDao.findDuplicateByReference(parsed.referenceId, parsed.amount)
+        } else {
+            transactionDao.findRecentDuplicate(
+                senderId = parsed.senderId,
+                amount = parsed.amount,
+                timestamp = parsed.timestamp
+            )
+        }
+    }
+
     suspend fun addManualTransaction(
         walletId: Long,
         amount: Double,
@@ -312,6 +347,7 @@ class SpendSenseRepository(
         timestamp: Long = System.currentTimeMillis()
     ): Pair<TransactionEntity, List<BudgetStatus>> {
         ensureDefaultWalletsSeeded()
+        requireFinite(amount, "Transaction amount")
         require(amount > 0.0) { "Transaction amount must be positive" }
         val wallet = walletDao.getById(walletId)
             ?: throw IllegalArgumentException("Wallet not found: $walletId")
@@ -385,7 +421,12 @@ class SpendSenseRepository(
         val newWalletId = walletId ?: existing.walletId
         val newAmount = amount ?: existing.amount
         val newType = type ?: existing.type
+        requireFinite(newAmount, "Transaction amount")
         require(newAmount > 0.0) { "Transaction amount must be positive" }
+        if (newWalletId != existing.walletId) {
+            walletDao.getById(newWalletId)
+                ?: throw IllegalArgumentException("Wallet not found: $newWalletId")
+        }
 
         val now = System.currentTimeMillis()
         val updated = existing.copy(
@@ -424,6 +465,17 @@ class SpendSenseRepository(
         _events.tryEmit(BackendEvent.TransactionUpdated(updated))
         for (wId in touchedWalletIds) {
             walletDao.getById(wId)?.let { _events.tryEmit(BackendEvent.WalletUpdated(it)) }
+        }
+
+        // Re-evaluate budgets when an outflow's amount, type, category, or timestamp changed
+        val budgetImpactChanged = updated.type == TransactionType.OUTFLOW && (
+            existing.type != updated.type ||
+                existing.amount != updated.amount ||
+                existing.category != updated.category ||
+                existing.timestamp != updated.timestamp
+            )
+        if (budgetImpactChanged) {
+            evaluateAndNotifyBudgets(updated.category, updated.id, updated.timestamp)
         }
         return updated
     }
@@ -489,7 +541,13 @@ class SpendSenseRepository(
         isActive: Boolean = true
     ): BudgetStatus {
         require(name.isNotBlank()) { "Budget name cannot be empty" }
+        requireFinite(limitAmount, "Budget limit")
         require(limitAmount > 0.0) { "Budget limit must be positive" }
+        requireFinite(warningThresholdPercent, "Warning threshold")
+        requireFinite(criticalThresholdPercent, "Critical threshold")
+        require(warningThresholdPercent > 0.0 && criticalThresholdPercent > 0.0) {
+            "Budget thresholds must be positive"
+        }
         val now = System.currentTimeMillis()
 
         val saved: BudgetEntity = if (id != null && id > 0L) {
@@ -660,6 +718,8 @@ class SpendSenseRepository(
     suspend fun seedBenchmarkData(count: Int = 500): Int {
         ensureDefaultWalletsSeeded()
         val wallets = walletDao.getAllWallets()
+        if (wallets.isEmpty() || count <= 0) return 0
+
         val now = System.currentTimeMillis()
         val merchantsByCategory = listOf(
             ExpenseCategory.FOOD to listOf("Jollibee Alangilan", "Campus Canteen", "Starbucks Batangas", "7-Eleven", "McDonald's"),
@@ -671,10 +731,12 @@ class SpendSenseRepository(
             ExpenseCategory.ENTERTAINMENT to listOf("Spotify", "SM Cinema", "Codashop")
         )
         val rng = Random(42)
+        val fundingCount = if (count > wallets.size) wallets.size else 0
+        val regularCount = count - fundingCount
         val entities = ArrayList<TransactionEntity>(count)
         val walletDeltas = mutableMapOf<Long, Double>()
 
-        for (i in 0 until count) {
+        for (i in 0 until regularCount) {
             val wallet = wallets[i % wallets.size]
             val isInflow = i % 10 == 0
             val ts = now - (i * 3_600_000L) // 1 hour apart going backward
@@ -718,6 +780,33 @@ class SpendSenseRepository(
             }
         }
 
+        // Add one tagged BENCH-FUND inflow per wallet so every wallet stays positive after seeding
+        // and reverses cleanly to its exact pre-benchmark balance when Clear Fake Data runs.
+        if (fundingCount > 0) {
+            val fundingTs = now - (regularCount * 3_600_000L) - 3_600_000L
+            for ((idx, wallet) in wallets.withIndex()) {
+                val currentDelta = walletDeltas[wallet.id] ?: 0.0
+                val positiveBuffer = (500 + rng.nextInt(1500)).toDouble()
+                val fundingAmount = (if (currentDelta < 0.0) -currentDelta else 0.0) + positiveBuffer
+                entities.add(
+                    TransactionEntity(
+                        walletId = wallet.id,
+                        amount = fundingAmount,
+                        type = TransactionType.INFLOW,
+                        category = ExpenseCategory.ALLOWANCE_INCOME,
+                        merchant = "Benchmark Opening Allowance",
+                        source = TransactionSource.SMS_SIMULATED,
+                        senderId = wallet.name,
+                        referenceId = "BENCH-FUND-${wallet.id}-$idx",
+                        timestamp = fundingTs,
+                        createdAt = now,
+                        updatedAt = now
+                    )
+                )
+                walletDeltas[wallet.id] = currentDelta + fundingAmount
+            }
+        }
+
         database.withTransaction {
             transactionDao.insertAll(entities)
             for ((wId, delta) in walletDeltas) {
@@ -725,6 +814,42 @@ class SpendSenseRepository(
             }
         }
         return entities.size
+    }
+
+    /**
+     * Atomically deletes all fake/simulated/demo/benchmark transactions in a single SQLite
+     * transaction while reversing their net impact on every affected wallet.
+     * Real SMS receipts (`SMS_AUTO`, `SMS_INBOX_IMPORT`) and normal user manual entries are untouched.
+     */
+    suspend fun clearFakeTransactions(): Int {
+        ensureDefaultWalletsSeeded()
+        val now = System.currentTimeMillis()
+        var deletedCount = 0
+        val touchedWalletIds = mutableSetOf<Long>()
+
+        database.withTransaction {
+            val fakeRows = transactionDao.getFakeTransactions()
+            if (fakeRows.isEmpty()) return@withTransaction
+
+            val walletReversals = mutableMapOf<Long, Double>()
+            for (tx in fakeRows) {
+                val reversal = -signedAmount(tx.amount, tx.type)
+                walletReversals[tx.walletId] = (walletReversals[tx.walletId] ?: 0.0) + reversal
+            }
+
+            deletedCount = transactionDao.deleteFakeTransactions()
+            for ((walletId, reversal) in walletReversals) {
+                if (reversal != 0.0) {
+                    walletDao.adjustBalance(walletId, reversal, now)
+                }
+                touchedWalletIds.add(walletId)
+            }
+        }
+
+        for (wId in touchedWalletIds) {
+            walletDao.getById(wId)?.let { _events.tryEmit(BackendEvent.WalletUpdated(it)) }
+        }
+        return deletedCount
     }
 
     suspend fun clearAllData(reseedDefaults: Boolean = true) {
@@ -770,6 +895,10 @@ class SpendSenseRepository(
 
         // 3. Final fallback to first available wallet
         return walletDao.getAllWallets().first()
+    }
+
+    private fun requireFinite(value: Double, fieldName: String) {
+        require(value.isFinite()) { "$fieldName must be a finite number" }
     }
 
     private fun signedAmount(amount: Double, type: TransactionType): Double =

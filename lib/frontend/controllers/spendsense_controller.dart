@@ -24,6 +24,7 @@ class SpendSenseController extends ChangeNotifier {
   int _selectedTab = 0;
   int _tabVisitCount = 0;
   BudgetPeriod _selectedPeriod = BudgetPeriod.weekly;
+  bool _userPickedPeriod = false;
   bool _balanceHidden = false;
 
   // Live Backend State
@@ -114,6 +115,7 @@ class SpendSenseController extends ChangeNotifier {
   }
 
   Future<void> setSelectedPeriod(BudgetPeriod period) async {
+    _userPickedPeriod = true;
     if (_selectedPeriod == period) return;
     _selectedPeriod = period;
     notifyListeners();
@@ -138,6 +140,8 @@ class SpendSenseController extends ChangeNotifier {
           'Budget ${budgetStatus.severity.wireValue}: ${budgetStatus.budget.name} (${budgetStatus.utilizationPercent.toStringAsFixed(0)}%)',
           WalletUpdatedEvent(:final wallet) =>
           '${wallet.name} balance → ₱${wallet.balance.toStringAsFixed(2)}',
+          WalletDeletedEvent(:final walletId) =>
+          'Deleted wallet #$walletId',
           SmsIgnoredEvent(:final senderId, :final reason) =>
           'Ignored ($senderId): $reason',
           InboxImportCompletedEvent(:final result) =>
@@ -190,11 +194,29 @@ class SpendSenseController extends ChangeNotifier {
         _backend.getDiagnostics(),
         _backend.checkPermissions(),
       ]);
-      _dashboard = results[0] as DashboardSummaryModel;
+      var summary = results[0] as DashboardSummaryModel;
       _transactions = results[1] as List<TransactionModel>;
       _sampleTemplates = results[2] as List<SampleSmsTemplateModel>;
       _diagnostics = results[3] as BackendDiagnosticsModel;
       _permissions = results[4] as PermissionStatusModel;
+
+      if (!_userPickedPeriod &&
+          _selectedPeriod == BudgetPeriod.weekly &&
+          summary.periodOutflow == 0.0 &&
+          summary.totalTransactionCount > 0) {
+        try {
+          final allTimeSummary = await _backend.getDashboardSummary(
+            period: BudgetPeriod.allTime,
+          );
+          _selectedPeriod = BudgetPeriod.allTime;
+          summary = allTimeSummary;
+        } catch (_) {
+          _selectedPeriod = BudgetPeriod.allTime;
+        }
+      }
+      _dashboard = _selectedPeriod == BudgetPeriod.allTime
+          ? _withAllTimeFallback(summary, _transactions)
+          : summary;
       _loading = false;
       _error = null;
     } catch (e) {
@@ -202,6 +224,63 @@ class SpendSenseController extends ChangeNotifier {
       _loading = false;
     }
     notifyListeners();
+  }
+
+  DashboardSummaryModel _withAllTimeFallback(
+    DashboardSummaryModel summary,
+    List<TransactionModel> transactions,
+  ) {
+    if (summary.categoryBreakdown.isNotEmpty || transactions.isEmpty) {
+      return summary;
+    }
+
+    double inflow = 0.0;
+    double outflow = 0.0;
+    final byCategory = <ExpenseCategory, (double total, int count)>{};
+
+    for (final tx in transactions) {
+      if (tx.type == TransactionType.inflow) {
+        inflow += tx.amount;
+      } else {
+        outflow += tx.amount;
+        final prev = byCategory[tx.category];
+        byCategory[tx.category] = (
+          (prev?.$1 ?? 0.0) + tx.amount,
+          (prev?.$2 ?? 0) + 1,
+        );
+      }
+    }
+
+    if (outflow <= 0.0 && inflow <= 0.0) {
+      return summary;
+    }
+
+    final breakdown = byCategory.entries.map((entry) {
+      final amount = entry.value.$1;
+      final count = entry.value.$2;
+      final pct = outflow > 0.0 ? (amount / outflow) * 100.0 : 0.0;
+      return CategoryTotalModel(
+        category: entry.key,
+        totalAmount: amount,
+        transactionCount: count,
+        percentageOfOutflow: pct,
+      );
+    }).toList()
+      ..sort((a, b) => b.totalAmount.compareTo(a.totalAmount));
+
+    return DashboardSummaryModel(
+      totalBalance: summary.totalBalance,
+      periodInflow: inflow,
+      periodOutflow: outflow,
+      netCashFlow: inflow - outflow,
+      periodStart: summary.periodStart,
+      periodEnd: summary.periodEnd,
+      totalTransactionCount: summary.totalTransactionCount,
+      pendingReviewCount: summary.pendingReviewCount,
+      wallets: summary.wallets,
+      categoryBreakdown: breakdown,
+      budgetStatuses: summary.budgetStatuses,
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -377,6 +456,12 @@ class SpendSenseController extends ChangeNotifier {
     try {
       final res = await _backend.importInboxSms(lookbackDays: lookbackDays);
       await refreshAll(silent: true);
+      if (res.importedCount > 0 &&
+          _selectedPeriod != BudgetPeriod.allTime &&
+          (_dashboard?.periodOutflow ?? 0.0) == 0.0) {
+        _selectedPeriod = BudgetPeriod.allTime;
+        await refreshAll(silent: true);
+      }
       _emitToast(
         'Imported ${res.importedCount} receipts from ${res.scannedCount} SMS (${res.duplicateCount} dup)',
       );
@@ -418,49 +503,25 @@ class SpendSenseController extends ChangeNotifier {
   /// Deletes ONLY fake/simulated/demo/benchmark transactions while preserving
   /// all real SMS scanned on the phone (`SMS_AUTO`, `SMS_INBOX_IMPORT`) and real user manual entries.
   ///
-  /// Uses the backend's atomic `deleteTransaction` so wallet balances reverse cleanly.
+  /// Uses the backend's atomic `clearFakeTransactions` so all fake/demo/benchmark rows
+  /// are removed and wallet balances reversed in a single SQLite transaction.
   Future<int> clearFakeData() async {
     if (_busy) return 0;
     _busy = true;
     _suppressEventRefresh = true;
     notifyListeners();
     try {
-      final allTx = await _backend.getTransactions(limit: 2500);
-      const legacyDemoNotes = {
-        'Silog lunch',
-        'Round-trip commute',
-        'Monthly music plan',
-      };
-
-      final fakeTransactions = allTx.where((tx) {
-        if (tx.source == TransactionSource.smsAuto ||
-            tx.source == TransactionSource.smsInboxImport) {
-          return false;
-        }
-        if (tx.source == TransactionSource.smsSimulated) return true;
-        if (tx.referenceId?.startsWith('BENCH-') == true) return true;
-        if (tx.note?.contains('[DEMO]') == true) return true;
-        if (tx.source == TransactionSource.manual &&
-            tx.note != null &&
-            legacyDemoNotes.contains(tx.note)) {
-          return true;
-        }
-        return false;
-      }).toList();
-
-      for (final tx in fakeTransactions) {
-        await _backend.deleteTransaction(tx.id);
-      }
+      final removedCount = await _backend.clearFakeTransactions();
 
       await refreshAll(silent: true);
-      if (fakeTransactions.isEmpty) {
+      if (removedCount == 0) {
         _emitToast('No fake or simulated entries found (real SMS untouched)');
       } else {
         _emitToast(
-          'Removed ${fakeTransactions.length} fake/demo entries (real scanned SMS kept)',
+          'Removed $removedCount fake/demo entries (real scanned SMS kept)',
         );
       }
-      return fakeTransactions.length;
+      return removedCount;
     } finally {
       await Future<void>.delayed(const Duration(milliseconds: 80));
       _suppressEventRefresh = false;

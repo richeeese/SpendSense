@@ -42,6 +42,7 @@ object ChannelContract {
     const val METHOD_SIMULATE_SMS = "simulateSms"
     const val METHOD_IMPORT_INBOX_SMS = "importInboxSms"
     const val METHOD_SEED_BENCHMARK_DATA = "seedBenchmarkData"
+    const val METHOD_CLEAR_FAKE_TRANSACTIONS = "clearFakeTransactions"
     const val METHOD_CLEAR_ALL_DATA = "clearAllData"
 
     // Error Codes

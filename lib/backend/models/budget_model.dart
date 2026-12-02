@@ -70,6 +70,13 @@ class BudgetStatusModel {
   final DateTime periodStart;
   final DateTime periodEnd;
 
+  static const int _maxDartEpochMillis = 8640000000000000;
+
+  static DateTime _safeEpochMillis(int millis) {
+    final clamped = millis.clamp(-_maxDartEpochMillis, _maxDartEpochMillis);
+    return DateTime.fromMillisecondsSinceEpoch(clamped);
+  }
+
   factory BudgetStatusModel.fromMap(Map<Object?, Object?> map) {
     return BudgetStatusModel(
       budget: BudgetModel.fromMap(map['budget'] as Map<Object?, Object?>),
@@ -78,10 +85,10 @@ class BudgetStatusModel {
       utilizationPercent:
           ((map['utilizationPercent'] as num?) ?? 0.0).toDouble(),
       severity: BudgetAlertSeverity.fromWire(map['severity'] as String?),
-      periodStart: DateTime.fromMillisecondsSinceEpoch(
+      periodStart: _safeEpochMillis(
         ((map['periodStartMillis'] as num?) ?? 0).toInt(),
       ),
-      periodEnd: DateTime.fromMillisecondsSinceEpoch(
+      periodEnd: _safeEpochMillis(
         ((map['periodEndMillis'] as num?) ?? 0).toInt(),
       ),
     );

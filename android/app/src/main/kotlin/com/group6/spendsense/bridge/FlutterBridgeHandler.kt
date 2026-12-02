@@ -47,7 +47,14 @@ class FlutterBridgeHandler(
     private var eventChannel: EventChannel? = null
     private var eventCollectorJob: Job? = null
 
+    @Volatile
+    private var activeEventSink: EventChannel.EventSink? = null
+
+    @Volatile
+    private var isDetached: Boolean = false
+
     fun attach(messenger: BinaryMessenger) {
+        isDetached = false
         methodChannel = MethodChannel(messenger, ChannelContract.METHOD_CHANNEL).also {
             it.setMethodCallHandler(this)
         }
@@ -57,13 +64,25 @@ class FlutterBridgeHandler(
     }
 
     fun detach() {
+        isDetached = true
+        activeEventSink = null
         eventCollectorJob?.cancel()
         eventCollectorJob = null
+        mainHandler.removeCallbacksAndMessages(null)
         methodChannel?.setMethodCallHandler(null)
         eventChannel?.setStreamHandler(null)
         methodChannel = null
         eventChannel = null
         bridgeScope.cancel()
+    }
+
+    private inline fun postIfAttached(crossinline block: () -> Unit) {
+        if (isDetached) return
+        mainHandler.post {
+            if (!isDetached) {
+                block()
+            }
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -72,17 +91,22 @@ class FlutterBridgeHandler(
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         eventCollectorJob?.cancel()
+        activeEventSink = events
         eventCollectorJob = bridgeScope.launch {
             viewModel.events.collect { event ->
                 val serialized = PayloadSerializer.eventToMap(event)
-                mainHandler.post {
-                    events.success(serialized)
+                postIfAttached {
+                    val sink = activeEventSink
+                    if (sink === events) {
+                        sink.success(serialized)
+                    }
                 }
             }
         }
     }
 
     override fun onCancel(arguments: Any?) {
+        activeEventSink = null
         eventCollectorJob?.cancel()
         eventCollectorJob = null
     }
@@ -100,13 +124,13 @@ class FlutterBridgeHandler(
             }
             ChannelContract.METHOD_REQUEST_SMS_PERMISSIONS -> {
                 permissionBridge.requestSmsPermissions { status ->
-                    mainHandler.post { result.success(status) }
+                    postIfAttached { result.success(status) }
                 }
                 return
             }
             ChannelContract.METHOD_REQUEST_NOTIFICATION_PERMISSION -> {
                 permissionBridge.requestNotificationPermission { status ->
-                    mainHandler.post { result.success(status) }
+                    postIfAttached { result.success(status) }
                 }
                 return
             }
@@ -127,19 +151,19 @@ class FlutterBridgeHandler(
         bridgeScope.launch {
             try {
                 val response: Any? = dispatchAsyncMethod(call)
-                mainHandler.post { result.success(response) }
+                postIfAttached { result.success(response) }
             } catch (e: IllegalArgumentException) {
-                mainHandler.post {
+                postIfAttached {
                     result.error(ChannelContract.ERR_INVALID_ARGUMENT, e.message, null)
                 }
             } catch (e: SecurityException) {
-                mainHandler.post {
+                postIfAttached {
                     result.error(ChannelContract.ERR_PERMISSION_DENIED, e.message, null)
                 }
             } catch (e: NotImplementedError) {
-                mainHandler.post { result.notImplemented() }
+                postIfAttached { result.notImplemented() }
             } catch (e: Exception) {
-                mainHandler.post {
+                postIfAttached {
                     result.error(
                         ChannelContract.ERR_BACKEND_FAILURE,
                         e.message ?: "Unexpected native backend error",
@@ -336,6 +360,10 @@ class FlutterBridgeHandler(
             ChannelContract.METHOD_SEED_BENCHMARK_DATA -> {
                 val count = call.intArg("count") ?: 500
                 viewModel.seedBenchmarkData(count)
+            }
+
+            ChannelContract.METHOD_CLEAR_FAKE_TRANSACTIONS -> {
+                viewModel.clearFakeTransactions()
             }
 
             ChannelContract.METHOD_CLEAR_ALL_DATA -> {

@@ -229,6 +229,8 @@ class SpendSenseViewModel(
 
     suspend fun seedBenchmarkData(count: Int = 500): Int = repository.seedBenchmarkData(count)
 
+    suspend fun clearFakeTransactions(): Int = repository.clearFakeTransactions()
+
     suspend fun clearAllData(reseedDefaults: Boolean = true) =
         repository.clearAllData(reseedDefaults)
 }

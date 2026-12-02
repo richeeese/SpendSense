@@ -158,7 +158,11 @@ class _BudgetFormSheetState extends State<_BudgetFormSheet> {
             Wrap(
               spacing: 8,
               children: [
-                for (final p in BudgetPeriod.values)
+                for (final p in const [
+                  BudgetPeriod.daily,
+                  BudgetPeriod.weekly,
+                  BudgetPeriod.monthly,
+                ])
                   ChoiceChip(
                     label: Text(p.wireValue),
                     selected: _period == p,

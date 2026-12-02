@@ -72,6 +72,7 @@ class SpendSenseFormat {
     BudgetPeriod.daily => 'Today',
     BudgetPeriod.weekly => 'This Week',
     BudgetPeriod.monthly => 'This Month',
+    BudgetPeriod.allTime => 'All Time',
   };
 
   static IconData categoryIcon(ExpenseCategory category) => switch (category) {

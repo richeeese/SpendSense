@@ -83,12 +83,12 @@ class SmsInboxScanner(
                     continue
                 }
 
-                val timestamp = if (dateIdx >= 0) {
+                val timestamp = if (dateIdx >= 0 && !c.isNull(dateIdx)) {
                     c.getLong(dateIdx).takeIf { it > 0L } ?: System.currentTimeMillis()
                 } else {
                     System.currentTimeMillis()
                 }
-                val simSubId = if (subIdx >= 0) c.getInt(subIdx) else -1
+                val simSubId = if (subIdx >= 0 && !c.isNull(subIdx)) c.getInt(subIdx) else -1
 
                 val msgStartNanos = System.nanoTime()
                 when (

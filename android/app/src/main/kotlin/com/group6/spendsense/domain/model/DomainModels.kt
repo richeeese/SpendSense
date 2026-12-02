@@ -134,6 +134,10 @@ sealed class BackendEvent(val eventType: String, val timestamp: Long = System.cu
         val wallet: WalletEntity
     ) : BackendEvent("WALLET_UPDATED")
 
+    data class WalletDeleted(
+        val walletId: Long
+    ) : BackendEvent("WALLET_DELETED")
+
     data class BudgetAlertTriggered(
         val budgetStatus: BudgetStatus,
         val triggeringTransactionId: Long?

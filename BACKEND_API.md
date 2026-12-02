@@ -68,6 +68,7 @@ final subscription = backend.events.listen((event) {
     case WalletUpdatedEvent(:final wallet):
       // Update wallet card balance
       break;
+    case WalletDeletedEvent(:final walletId):
     case TransactionUpdatedEvent(:final transaction):
     case TransactionDeletedEvent():
     case SmsIgnoredEvent(:final senderId, :final reason):
@@ -171,6 +172,7 @@ final ingestion = await backend.simulateSms(
 | `simulateSms` | `sender, body, timestamp?` | `SmsIngestionResultModel` |
 | `importInboxSms` | `lookbackDays?` (default `30`), `maxMessages?` (default `500`) | `InboxImportResultModel` (offline historical SMS scan; discards personal SMS in RAM) |
 | `seedBenchmarkData` | `count?` (default `500`) | `int` (inserted rows) |
+| `clearFakeTransactions` | — | `int` (deleted fake/demo/benchmark rows; real SMS untouched) |
 | `clearAllData` | `reseedDefaults?` (default `true`) | `bool` |
 
 ---

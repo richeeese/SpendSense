@@ -30,6 +30,22 @@ class KeyStoreManager(
         return generateMasterKey()
     }
 
+    /**
+     * Deletes any existing (possibly invalidated) KeyStore entry and generates a
+     * fresh hardware-backed AES-256-GCM master key.
+     */
+    @Synchronized
+    fun resetMasterKey(): SecretKey {
+        try {
+            if (keyStore.containsAlias(keyAlias)) {
+                keyStore.deleteEntry(keyAlias)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to delete existing KeyStore alias '$keyAlias': ${e.message}")
+        }
+        return generateMasterKey()
+    }
+
     fun isHardwareBacked(): Boolean {
         return try {
             val key = getOrCreateMasterKey()
