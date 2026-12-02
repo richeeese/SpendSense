@@ -349,8 +349,6 @@ class SpendSenseRepository(
         ensureDefaultWalletsSeeded()
         requireFinite(amount, "Transaction amount")
         require(amount > 0.0) { "Transaction amount must be positive" }
-        val wallet = walletDao.getById(walletId)
-            ?: throw IllegalArgumentException("Wallet not found: $walletId")
 
         val now = System.currentTimeMillis()
         val delta = signedAmount(amount, type)
@@ -358,6 +356,17 @@ class SpendSenseRepository(
         var updatedWallet: WalletEntity? = null
 
         database.withTransaction {
+            val wallet = walletDao.getById(walletId)
+                ?: throw IllegalArgumentException("Wallet not found: $walletId")
+
+            if (type == TransactionType.OUTFLOW) {
+                ensureSufficientBalance(
+                    walletName = wallet.name,
+                    availableBalance = wallet.balance,
+                    requiredAmount = amount
+                )
+            }
+
             val entity = TransactionEntity(
                 walletId = wallet.id,
                 amount = amount,
@@ -445,6 +454,21 @@ class SpendSenseRepository(
         database.withTransaction {
             val oldDelta = signedAmount(existing.amount, existing.type)
             val newDelta = signedAmount(updated.amount, updated.type)
+
+            if (existing.source == TransactionSource.MANUAL && updated.type == TransactionType.OUTFLOW) {
+                val targetWallet = walletDao.getById(updated.walletId)
+                    ?: throw IllegalArgumentException("Wallet not found: ${updated.walletId}")
+                val effectiveAvailable = if (existing.walletId == updated.walletId) {
+                    targetWallet.balance - oldDelta
+                } else {
+                    targetWallet.balance
+                }
+                ensureSufficientBalance(
+                    walletName = targetWallet.name,
+                    availableBalance = effectiveAvailable,
+                    requiredAmount = updated.amount
+                )
+            }
 
             if (existing.walletId == updated.walletId) {
                 val diff = newDelta - oldDelta
@@ -901,6 +925,24 @@ class SpendSenseRepository(
         require(value.isFinite()) { "$fieldName must be a finite number" }
     }
 
+    private fun ensureSufficientBalance(
+        walletName: String,
+        availableBalance: Double,
+        requiredAmount: Double
+    ) {
+        if (requiredAmount > availableBalance + BALANCE_EPSILON) {
+            val availableFormatted = String.format(java.util.Locale.US, "%.2f", availableBalance)
+            val requiredFormatted = String.format(java.util.Locale.US, "%.2f", requiredAmount)
+            throw IllegalArgumentException(
+                if (availableBalance <= BALANCE_EPSILON) {
+                    "$walletName has no available balance (₱$availableFormatted). Add an inflow or choose another wallet."
+                } else {
+                    "Insufficient balance in $walletName (available ₱$availableFormatted, entered ₱$requiredFormatted)."
+                }
+            )
+        }
+    }
+
     private fun signedAmount(amount: Double, type: TransactionType): Double =
         if (type == TransactionType.INFLOW) amount else -amount
 
@@ -913,5 +955,6 @@ class SpendSenseRepository(
 
     companion object {
         private const val MAX_LATENCY_SAMPLES = 100
+        private const val BALANCE_EPSILON = 0.0001
     }
 }

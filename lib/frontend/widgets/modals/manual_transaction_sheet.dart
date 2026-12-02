@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:spendsense/backend/spendsense_backend.dart';
 
@@ -48,6 +49,7 @@ class _ManualTransactionFormState extends State<_ManualTransactionForm> {
   late ExpenseCategory _category;
   int? _walletId;
   bool _saving = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -65,7 +67,16 @@ class _ManualTransactionFormState extends State<_ManualTransactionForm> {
     _noteCtrl = TextEditingController(text: tx?.note ?? '');
 
     final wallets = widget.controller.wallets;
-    _walletId = tx?.walletId ?? (wallets.isNotEmpty ? wallets.first.id : null);
+    if (tx != null) {
+      _walletId = tx.walletId;
+    } else if (wallets.isNotEmpty) {
+      if (_type == TransactionType.outflow) {
+        final funded = wallets.where((w) => w.balance > 0).toList();
+        _walletId = funded.isNotEmpty ? funded.first.id : wallets.first.id;
+      } else {
+        _walletId = wallets.first.id;
+      }
+    }
   }
 
   @override
@@ -76,13 +87,59 @@ class _ManualTransactionFormState extends State<_ManualTransactionForm> {
     super.dispose();
   }
 
+  double _effectiveAvailableBalance(WalletModel wallet) {
+    final existing = widget.existing;
+    if (existing != null && existing.walletId == wallet.id) {
+      final oldDelta = existing.type == TransactionType.inflow
+          ? existing.amount
+          : -existing.amount;
+      return wallet.balance - oldDelta;
+    }
+    return wallet.balance;
+  }
+
   Future<void> _submit() async {
     final amount = double.tryParse(
       _amountCtrl.text.trim().replaceAll(',', ''),
     );
-    if (amount == null || amount <= 0 || _walletId == null) return;
+    if (amount == null || !amount.isFinite || amount <= 0) {
+      setState(() {
+        _errorMessage = 'Enter a valid amount greater than ₱0.00.';
+      });
+      return;
+    }
+    if (_walletId == null) {
+      setState(() {
+        _errorMessage = 'Please select a wallet first.';
+      });
+      return;
+    }
 
-    setState(() => _saving = true);
+    final shouldCheckBalance = _type == TransactionType.outflow &&
+        (widget.existing == null ||
+            widget.existing!.source == TransactionSource.manual);
+
+    if (shouldCheckBalance) {
+      final selectedWallet = widget.controller.wallets
+          .where((w) => w.id == _walletId)
+          .firstOrNull;
+      if (selectedWallet != null) {
+        final available = _effectiveAvailableBalance(selectedWallet);
+        if (amount > available + 0.0001) {
+          setState(() {
+            _errorMessage = available <= 0.0001
+                ? '${selectedWallet.name} has no available balance (${SpendSenseFormat.peso(available)}). Add an inflow or choose another wallet.'
+                : 'Insufficient balance in ${selectedWallet.name} (available ${SpendSenseFormat.peso(available)}, entered ${SpendSenseFormat.peso(amount)}).';
+          });
+          return;
+        }
+      }
+    }
+
+    setState(() {
+      _saving = true;
+      _errorMessage = null;
+    });
     try {
       final merchant = _merchantCtrl.text.trim().isEmpty
           ? (_type == TransactionType.inflow ? 'Cash Inflow' : 'Manual Expense')
@@ -111,6 +168,13 @@ class _ManualTransactionFormState extends State<_ManualTransactionForm> {
         );
       }
       if (mounted) Navigator.of(context).pop();
+    } on PlatformException catch (e) {
+      if (mounted) {
+        setState(() {
+          _errorMessage =
+              e.message ?? 'Unable to save transaction. Please try again.';
+        });
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -168,6 +232,7 @@ class _ManualTransactionFormState extends State<_ManualTransactionForm> {
                     selected: _type == TransactionType.outflow,
                     onSelected: (_) => setState(() {
                       _type = TransactionType.outflow;
+                      _errorMessage = null;
                       if (_category == ExpenseCategory.allowanceIncome) {
                         _category = ExpenseCategory.food;
                       }
@@ -181,6 +246,7 @@ class _ManualTransactionFormState extends State<_ManualTransactionForm> {
                     selected: _type == TransactionType.inflow,
                     onSelected: (_) => setState(() {
                       _type = TransactionType.inflow;
+                      _errorMessage = null;
                       _category = ExpenseCategory.allowanceIncome;
                     }),
                   ),
@@ -192,6 +258,11 @@ class _ManualTransactionFormState extends State<_ManualTransactionForm> {
             TextField(
               controller: _amountCtrl,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) {
+                if (_errorMessage != null) {
+                  setState(() => _errorMessage = null);
+                }
+              },
               style: TextStyle(
                 color: tokens.textPrimary,
                 fontSize: 22,
@@ -230,9 +301,14 @@ class _ManualTransactionFormState extends State<_ManualTransactionForm> {
               children: [
                 for (final w in wallets)
                   ChoiceChip(
-                    label: Text(w.name),
+                    label: Text(
+                      '${w.name} · ${SpendSenseFormat.peso(w.balance, hidden: widget.controller.balanceHidden)}',
+                    ),
                     selected: _walletId == w.id,
-                    onSelected: (_) => setState(() => _walletId = w.id),
+                    onSelected: (_) => setState(() {
+                      _walletId = w.id;
+                      _errorMessage = null;
+                    }),
                   ),
               ],
             ),
@@ -273,7 +349,46 @@ class _ManualTransactionFormState extends State<_ManualTransactionForm> {
                 hintText: 'e.g. Lunch with lab group',
               ),
             ),
-            const SizedBox(height: 18),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: tokens.danger.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: tokens.danger.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.error_outline_rounded,
+                      size: 18,
+                      color: tokens.danger,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _errorMessage!,
+                        style: TextStyle(
+                          color: tokens.danger,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+            ] else
+              const SizedBox(height: 18),
 
             SizedBox(
               width: double.infinity,
