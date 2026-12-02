@@ -1,0 +1,101 @@
+name: Release Android APK
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag name (e.g. v1.0.0)'
+        required: true
+        default: 'v1.0.0'
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    name: Build & Publish Android Release APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release tag
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+          else
+            TAG="${{ inputs.tag }}"
+          fi
+          echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Install Dart & Flutter dependencies
+        run: flutter pub get
+
+      - name: Run Dart static analysis
+        run: dart analyze lib test
+
+      - name: Run Flutter widget tests
+        run: flutter test
+
+      - name: Run Kotlin JUnit test suite
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew testDebugUnitTest
+
+      - name: Build Android release APK
+        run: flutter build apk --release
+
+      - name: Stage release artifacts & SHA-256 checksums
+        shell: bash
+        run: |
+          mkdir -p dist
+          TAG="${{ steps.meta.outputs.tag }}"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/spendsense-release.apk"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/spendsense-${TAG}.apk"
+          (
+            cd dist
+            sha256sum spendsense-release.apk "spendsense-${TAG}.apk" > SHA256SUMS.txt
+          )
+          ls -lh dist/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: SpendSense ${{ steps.meta.outputs.tag }}
+          generate_release_notes: true
+          body: |
+            ### SpendSense — Offline-First Android Expense Tracker (${{ steps.meta.outputs.tag }})
+
+            - **100% Offline:** Zero network permissions in release manifest (`INTERNET` omitted).
+            - **Encrypted at Rest:** SQLCipher AES-256 database wrapped by hardware-backed Android KeyStore AES-256-GCM.
+            - **Minimum Android Version:** Android 8.0 (API 26+).
+
+            #### Mobile Installation
+            1. Download **`spendsense-release.apk`** below on your Android phone and tap to install.
+            2. On **Android 13/14/15**, if SMS permission is restricted for sideloaded APKs, open **Settings → Apps → SpendSense → `⋮` → Allow restricted settings**, then enable **SMS** and **Notifications** under **Permissions**.
+          files: |
+            dist/spendsense-release.apk
+            dist/spendsense-${{ steps.meta.outputs.tag }}.apk
+            dist/SHA256SUMS.txt

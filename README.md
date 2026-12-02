@@ -151,7 +151,7 @@ Use this checklist to collect screenshots, profiler numbers, and test results fo
 5. **Import Existing Receipts (Optional):**  
    Inside SpendSense's **SMS Ingestion & Testing Drawer**, tap **Import Inbox SMS (30d)** to scan your last 30 days of financial SMS locally.
 
-*(Maintainer note: To publish a new APK to GitHub Releases, run `flutter build apk --release` and attach `build/app/outputs/flutter-apk/app-release.apk` to a new GitHub Release.)*
+*(Maintainer note: Pushing a version tag such as `git tag v1.0.0 && git push origin v1.0.0` — or running **Actions → Release Android APK** on GitHub — automatically runs tests, builds the release APK, and publishes `spendsense-release.apk` to GitHub Releases.)*
 
 ---
 
