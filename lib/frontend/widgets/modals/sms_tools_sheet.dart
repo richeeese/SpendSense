@@ -85,11 +85,10 @@ class _SmsToolsSheetContentState extends State<_SmsToolsSheetContent> {
 
         return DraggableScrollableSheet(
           expand: false,
-          initialChildSize: 0.78,
-          minChildSize: 0.56,
+          initialChildSize: 0.80,
+          minChildSize: 0.62,
           maxChildSize: 0.92,
-          snap: true,
-          snapSizes: const [0.78, 0.92],
+          shouldCloseOnMinExtent: true,
           builder: (context, scrollController) {
             return Container(
               decoration: BoxDecoration(

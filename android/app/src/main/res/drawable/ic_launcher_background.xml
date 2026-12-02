@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Deep emerald-to-forest SpendSense background gradient -->
+    <path android:pathData="M0,0 H108 V108 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="10"
+                android:startY="6"
+                android:endX="98"
+                android:endY="102">
+                <item
+                    android:offset="0.0"
+                    android:color="#FF032D22" />
+                <item
+                    android:offset="0.52"
+                    android:color="#FF065F46" />
+                <item
+                    android:offset="1.0"
+                    android:color="#FF10B981" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle luminous emerald glass bokeh highlight top-right -->
+    <path android:pathData="M54,0 A54,54 0 1,0 108,54 A54,54 0 1,0 54,0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="78"
+                android:centerY="28"
+                android:gradientRadius="56">
+                <item
+                    android:offset="0.0"
+                    android:color="#4434D399" />
+                <item
+                    android:offset="1.0"
+                    android:color="#0034D399" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

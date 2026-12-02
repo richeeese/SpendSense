@@ -1,0 +1,184 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 3 GSM Signal Arcs (top-right of coin, within 66dp safe zone) -->
+    <path
+        android:pathData="M59.21,30.96 A5.0,5.0 0 0,1 63.17,34.59"
+        android:strokeColor="#D9A7F3D0"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M59.76,27.80 A8.2,8.2 0 0,1 66.26,33.76"
+        android:strokeColor="#A6A7F3D0"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M60.32,24.65 A11.4,11.4 0 0,1 69.35,32.93"
+        android:strokeColor="#73A7F3D0"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+
+    <!-- Brainstem -->
+    <path
+        android:pathData="M52.14,65.64 Q56.48,70.60 58.34,76.18 Q60.82,77.42 62.06,74.32 Q61.44,69.36 58.96,65.64 Z"
+        android:fillColor="#FF047857"
+        android:strokeColor="#FF022C22"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Cerebellum Lobe -->
+    <path
+        android:pathData="M56.17,66.26 A7.13,4.96 0 1,0 70.43,66.26 A7.13,4.96 0 1,0 56.17,66.26 Z"
+        android:fillColor="#FF059669"
+        android:strokeColor="#FF022C22"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Main Cerebral Cortex Silhouette (Emerald Glass Gradient) -->
+    <path
+        android:pathData="M52.76,39.60 C44.08,38.98 36.64,43.32 35.40,49.52 C31.06,52.00 30.44,59.44 35.40,63.16 C37.26,66.88 42.84,68.12 47.18,66.26 C53.38,69.36 63.92,67.50 70.12,61.92 C76.32,58.20 76.32,49.52 71.36,45.80 C68.26,40.22 60.82,38.98 52.76,39.60 Z"
+        android:strokeColor="#FF022C22"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="31"
+                android:startY="39"
+                android:endX="76"
+                android:endY="69">
+                <item
+                    android:offset="0.0"
+                    android:color="#FF34D399" />
+                <item
+                    android:offset="0.52"
+                    android:color="#FF10B981" />
+                <item
+                    android:offset="1.0"
+                    android:color="#FF047857" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Stylized Temporal Lobe Sweep -->
+    <path
+        android:pathData="M45.32,60.68 C49.04,54.48 59.58,53.86 65.16,49.52 C70.12,53.86 68.26,62.54 58.96,65.64 C51.52,67.50 42.84,65.64 45.32,60.68 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="45"
+                android:startY="50"
+                android:endX="69"
+                android:endY="66">
+                <item
+                    android:offset="0.0"
+                    android:color="#FF059669" />
+                <item
+                    android:offset="1.0"
+                    android:color="#FF0D9488" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle Glossy Upper-Left Cortex Highlight -->
+    <path
+        android:pathData="M36.5,47.5 Q40.5,41.8 48.0,41.8"
+        android:strokeColor="#80D1FAE5"
+        android:strokeWidth="1.5"
+        android:strokeLineCap="round" />
+
+    <!-- Re-stroke Outer Brain Contour Cleanly Over Temporal Sweep -->
+    <path
+        android:pathData="M52.76,39.60 C44.08,38.98 36.64,43.32 35.40,49.52 C31.06,52.00 30.44,59.44 35.40,63.16 C37.26,66.88 42.84,68.12 47.18,66.26 C53.38,69.36 63.92,67.50 70.12,61.92 C76.32,58.20 76.32,49.52 71.36,45.80 C68.26,40.22 60.82,38.98 52.76,39.60 Z"
+        android:strokeColor="#FF022C22"
+        android:strokeWidth="2.0"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+
+    <!-- Gyri Fold Lines -->
+    <path
+        android:pathData="M36.64,52.62 Q42.22,50.14 44.70,54.48"
+        android:strokeColor="#FF064E3B"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M53.38,45.80 Q50.90,50.14 52.14,53.86"
+        android:strokeColor="#FF064E3B"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M45.94,60.68 C50.90,55.72 58.34,57.58 63.30,53.24"
+        android:strokeColor="#FF064E3B"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round" />
+    <path
+        android:pathData="M63.92,45.18 Q68.26,48.28 67.02,54.48"
+        android:strokeColor="#FF064E3B"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round" />
+
+    <!-- Curved Coin Slot Back Lip -->
+    <path
+        android:pathData="M47.18,43.13 Q54.00,41.52 60.82,43.13"
+        android:strokeColor="#FF022C22"
+        android:strokeWidth="2.8"
+        android:strokeLineCap="round" />
+
+    <!-- Mint-Green Coin Perched Halfway in Slot (Clipped at Slot Line) -->
+    <group>
+        <clip-path android:pathData="M0,0 L108,0 L108,42.8 L0,42.8 Z" />
+
+        <!-- Outer Coin Disc -->
+        <path
+            android:pathData="M48.11,38.38 A5.89,5.89 0 1,0 59.89,38.38 A5.89,5.89 0 1,0 48.11,38.38 Z"
+            android:strokeColor="#FF064E3B"
+            android:strokeWidth="1.4">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="48"
+                    android:startY="32"
+                    android:endX="60"
+                    android:endY="44">
+                    <item
+                        android:offset="0.0"
+                        android:color="#FFA7F3D0" />
+                    <item
+                        android:offset="0.5"
+                        android:color="#FF34D399" />
+                    <item
+                        android:offset="1.0"
+                        android:color="#FF10B981" />
+                </gradient>
+            </aapt:attr>
+        </path>
+
+        <!-- Inner Coin Face + Diagonal Mint Sheen -->
+        <group>
+            <clip-path android:pathData="M49.76,38.38 A4.24,4.24 0 1,0 58.24,38.38 A4.24,4.24 0 1,0 49.76,38.38 Z" />
+            <path
+                android:pathData="M49.76,38.38 A4.24,4.24 0 1,0 58.24,38.38 A4.24,4.24 0 1,0 49.76,38.38 Z"
+                android:fillColor="#FF059669" />
+            <path
+                android:pathData="M49.5,41.4 L57.0,33.9"
+                android:strokeColor="#CC6EE7B7"
+                android:strokeWidth="3.2"
+                android:strokeLineCap="butt" />
+        </group>
+    </group>
+
+    <!-- Coin Slot Front Lip Redrawn for 3D Insertion Depth -->
+    <path
+        android:pathData="M47.18,43.13 Q54.00,41.52 60.82,43.13"
+        android:strokeColor="#FF022C22"
+        android:strokeWidth="1.8"
+        android:strokeLineCap="round" />
+</vector>
