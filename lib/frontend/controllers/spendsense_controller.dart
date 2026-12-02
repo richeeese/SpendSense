@@ -36,6 +36,7 @@ class SpendSenseController extends ChangeNotifier {
   // Status & Real-Time Feed
   bool _loading = true;
   bool _busy = false;
+  bool _suppressEventRefresh = false;
   String? _error;
   final List<String> _liveFeed = [];
 
@@ -127,22 +128,24 @@ class SpendSenseController extends ChangeNotifier {
 
   void _subscribeEvents() {
     _eventSub = _backend.events.listen(
-      (event) {
+          (event) {
+        if (_suppressEventRefresh) return;
+
         final line = switch (event) {
           TransactionIngestedEvent(:final transaction, :final totalLatencyMs) =>
-            '${transaction.type == TransactionType.inflow ? "+" : "-"}₱${transaction.amount.toStringAsFixed(2)} • ${transaction.merchant} (${totalLatencyMs.toStringAsFixed(1)} ms)',
+          '${transaction.type == TransactionType.inflow ? "+" : "-"}₱${transaction.amount.toStringAsFixed(2)} • ${transaction.merchant} (${totalLatencyMs.toStringAsFixed(1)} ms)',
           BudgetAlertEvent(:final budgetStatus) =>
-            'Budget ${budgetStatus.severity.wireValue}: ${budgetStatus.budget.name} (${budgetStatus.utilizationPercent.toStringAsFixed(0)}%)',
+          'Budget ${budgetStatus.severity.wireValue}: ${budgetStatus.budget.name} (${budgetStatus.utilizationPercent.toStringAsFixed(0)}%)',
           WalletUpdatedEvent(:final wallet) =>
-            '${wallet.name} balance → ₱${wallet.balance.toStringAsFixed(2)}',
+          '${wallet.name} balance → ₱${wallet.balance.toStringAsFixed(2)}',
           SmsIgnoredEvent(:final senderId, :final reason) =>
-            'Ignored ($senderId): $reason',
+          'Ignored ($senderId): $reason',
           InboxImportCompletedEvent(:final result) =>
-            'Imported ${result.importedCount} receipts from ${result.scannedCount} SMS',
+          'Imported ${result.importedCount} receipts from ${result.scannedCount} SMS',
           TransactionUpdatedEvent(:final transaction) =>
-            'Updated ${transaction.merchant}',
+          'Updated ${transaction.merchant}',
           TransactionDeletedEvent(:final transactionId) =>
-            'Deleted transaction #$transactionId',
+          'Deleted transaction #$transactionId',
           DataClearedEvent() => 'Database reset cleanly',
           UnknownBackendEvent(:final eventType) => 'Event: $eventType',
         };
@@ -153,14 +156,14 @@ class SpendSenseController extends ChangeNotifier {
         if (event is BudgetAlertEvent) {
           _emitToast(
             'Budget ${event.budgetStatus.severity.wireValue}: '
-            '${event.budgetStatus.budget.name} at '
-            '${event.budgetStatus.utilizationPercent.toStringAsFixed(0)}%',
+                '${event.budgetStatus.budget.name} at '
+                '${event.budgetStatus.utilizationPercent.toStringAsFixed(0)}%',
           );
         } else if (event is TransactionIngestedEvent &&
             event.transaction.source == TransactionSource.smsAuto) {
           _emitToast(
             'Auto-captured ₱${event.transaction.amount.toStringAsFixed(2)} '
-            'from ${event.transaction.merchant}',
+                'from ${event.transaction.merchant}',
           );
         }
 
@@ -419,6 +422,7 @@ class SpendSenseController extends ChangeNotifier {
   Future<int> clearFakeData() async {
     if (_busy) return 0;
     _busy = true;
+    _suppressEventRefresh = true;
     notifyListeners();
     try {
       final allTx = await _backend.getTransactions(limit: 2500);
@@ -458,6 +462,8 @@ class SpendSenseController extends ChangeNotifier {
       }
       return fakeTransactions.length;
     } finally {
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      _suppressEventRefresh = false;
       _busy = false;
       notifyListeners();
     }
@@ -468,64 +474,107 @@ class SpendSenseController extends ChangeNotifier {
   Future<void> loadDemoStudentData() async {
     if (_busy) return;
     _busy = true;
+    _suppressEventRefresh = true;
     notifyListeners();
     try {
       final freshWallets = await _backend.getWallets();
       WalletModel findWallet(String tag) => freshWallets.firstWhere(
-        (w) => w.providerTag.toUpperCase() == tag,
+            (w) =>
+        w.providerTag.toUpperCase() == tag ||
+            w.name.toUpperCase() == tag,
         orElse: () => freshWallets.first,
       );
 
       final cash = findWallet('CASH');
+      final maya = findWallet('MAYA');
+      final grabPay = findWallet('GRABPAY');
       final now = DateTime.now();
 
-      // Demo SMS intentionally omit "New Balance:" so they adjust balances incrementally
-      // rather than overwriting real scanned wallet balances, and reverse cleanly on Clear Fake Data.
+      final inflowCategory = ExpenseCategory.values.firstWhere(
+            (c) =>
+        c.name.toLowerCase() == 'income' ||
+            c.name.toLowerCase() == 'inflow' ||
+            c.name.toLowerCase() == 'allowance' ||
+            c.name.toLowerCase() == 'other' ||
+            c.name.toLowerCase() == 'misc',
+        orElse: () => ExpenseCategory.values.last,
+      );
+
+      // Seed tagged demo inflows for wallets without SMS inflows so every wallet stays positive.
+      await _backend.addManualTransaction(
+        walletId: cash.id,
+        amount: 1000.0,
+        type: TransactionType.inflow,
+        category: inflowCategory,
+        merchant: 'Weekly Cash Allowance',
+        note: '[DEMO] Cash allowance',
+        timestamp: now.subtract(const Duration(days: 3, hours: 3)),
+      );
+      await _backend.addManualTransaction(
+        walletId: maya.id,
+        amount: 1500.0,
+        type: TransactionType.inflow,
+        category: inflowCategory,
+        merchant: 'Maya Cash-In',
+        note: '[DEMO] Maya cash-in',
+        timestamp: now.subtract(const Duration(days: 3, hours: 1)),
+      );
+      await _backend.addManualTransaction(
+        walletId: grabPay.id,
+        amount: 500.0,
+        type: TransactionType.inflow,
+        category: inflowCategory,
+        merchant: 'GrabPay Top-Up',
+        note: '[DEMO] GrabPay top-up',
+        timestamp: now.subtract(const Duration(days: 2, hours: 6)),
+      );
+
+      // Demo SMS omit "New Balance:" so balances adjust incrementally and reverse cleanly on Clear Fake Data.
       final demoSms = [
         (
-          'GCash',
-          'You have received PHP 2,500.00 of GCash from MOM ALLOWANCE (09171234567). Ref. No. DEMO1001.',
-          now.subtract(const Duration(days: 3, hours: 2)),
+        'GCash',
+        'You have received PHP 2,500.00 of GCash from MOM ALLOWANCE (09171234567). Ref. No. DEMO1001.',
+        now.subtract(const Duration(days: 3, hours: 2)),
         ),
         (
-          'BPI',
-          'BPI: PHP 3,500.00 has been credited to your account ending 9012 from SCHOLARSHIP STIPEND. Ref: DEMO1002.',
-          now.subtract(const Duration(days: 2, hours: 5)),
+        'BPI',
+        'BPI: PHP 3,500.00 has been credited to your account ending 9012 from SCHOLARSHIP STIPEND. Ref: DEMO1002.',
+        now.subtract(const Duration(days: 2, hours: 5)),
         ),
         (
-          'GCash',
-          'You have paid PHP 185.00 to JOLLIBEE ALANGILAN via GCash. Ref. No. DEMO1003.',
-          now.subtract(const Duration(days: 2, hours: 1)),
+        'GCash',
+        'You have paid PHP 185.00 to JOLLIBEE ALANGILAN via GCash. Ref. No. DEMO1003.',
+        now.subtract(const Duration(days: 2, hours: 1)),
         ),
         (
-          'Maya',
-          'Your Maya Visa card ending in 4321 was charged PHP 395.00 at NATIONAL BOOK STORE SM BATANGAS. Ref No: DEMO1004.',
-          now.subtract(const Duration(days: 1, hours: 7)),
+        'Maya',
+        'Your Maya Visa card ending in 4321 was charged PHP 395.00 at NATIONAL BOOK STORE SM BATANGAS. Ref No: DEMO1004.',
+        now.subtract(const Duration(days: 1, hours: 7)),
         ),
         (
-          'GrabPay',
-          'GrabPay: You paid PHP 165.00 to GrabCar. Ref: DEMO1005.',
-          now.subtract(const Duration(days: 1, hours: 4)),
+        'GrabPay',
+        'GrabPay: You paid PHP 165.00 to GrabCar. Ref: DEMO1005.',
+        now.subtract(const Duration(days: 1, hours: 4)),
         ),
         (
-          'Maya',
-          'You paid PHP 210.00 to STARBUCKS BATANGAS using Maya. Ref No: DEMO1006.',
-          now.subtract(const Duration(hours: 18)),
+        'Maya',
+        'You paid PHP 210.00 to STARBUCKS BATANGAS using Maya. Ref No: DEMO1006.',
+        now.subtract(const Duration(hours: 18)),
         ),
         (
-          'GCash',
-          'You have bought Load worth PHP 99.00 for 09171234567. Ref. No. DEMO1007.',
-          now.subtract(const Duration(hours: 11)),
+        'GCash',
+        'You have bought Load worth PHP 99.00 for 09171234567. Ref. No. DEMO1007.',
+        now.subtract(const Duration(hours: 11)),
         ),
         (
-          'BDO Alert',
-          'BDO Alert: PHP 320.00 was debited from your acct ending 5678 for POS Purchase at WATSONS SM BATANGAS. Ref: DEMO1008.',
-          now.subtract(const Duration(hours: 6)),
+        'BDO Alert',
+        'BDO Alert: PHP 320.00 was debited from your acct ending 5678 for POS Purchase at WATSONS SM BATANGAS. Ref: DEMO1008.',
+        now.subtract(const Duration(hours: 6)),
         ),
         (
-          'UnionBank',
-          'UnionBank: PHP 88.00 spent at ANGKAS using card ending 1122. Ref: DEMO1009.',
-          now.subtract(const Duration(hours: 2)),
+        'UnionBank',
+        'UnionBank: PHP 88.00 spent at ANGKAS using card ending 1122. Ref: DEMO1009.',
+        now.subtract(const Duration(hours: 2)),
         ),
       ];
 
@@ -533,7 +582,7 @@ class SpendSenseController extends ChangeNotifier {
         await _backend.simulateSms(sender: sender, body: body, timestamp: ts);
       }
 
-      // Add tagged demo cash expenses so Clear Fake Data cleanly removes them without touching real manual logs
+      // Add tagged demo cash expenses so Clear Fake Data removes them without touching real manual logs.
       await _backend.addManualTransaction(
         walletId: cash.id,
         amount: 65.0,
