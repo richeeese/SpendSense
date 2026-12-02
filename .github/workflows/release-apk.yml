@@ -22,7 +22,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Resolve release tag
         id: meta
@@ -36,7 +36,7 @@ jobs:
           echo "tag=${TAG}" >> "${GITHUB_OUTPUT}"
 
       - name: Set up Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -57,14 +57,18 @@ jobs:
       - name: Run Flutter widget tests
         run: flutter test
 
-      - name: Run Kotlin JUnit test suite
-        run: |
-          chmod +x android/gradlew
-          cd android
-          ./gradlew testDebugUnitTest
-
       - name: Build Android release APK
         run: flutter build apk --release
+
+      - name: Run Kotlin JUnit test suite
+        shell: bash
+        run: |
+          if [[ -f android/gradlew ]]; then
+            chmod +x android/gradlew
+            (cd android && ./gradlew testDebugUnitTest)
+          else
+            (cd android && gradle testDebugUnitTest)
+          fi
 
       - name: Stage release artifacts & SHA-256 checksums
         shell: bash
