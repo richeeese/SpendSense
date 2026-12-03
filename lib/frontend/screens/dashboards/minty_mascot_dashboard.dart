@@ -7,9 +7,7 @@ import '../../widgets/charts/minty_mascot_painter.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/formatters.dart';
 
-/// Option 4 ("Minty Mascot") Dashboard — inspired by Reference Image 4:
-/// playful student budget companion with weekday pill calendar strip,
-/// expressive green geometric mascot reacting to budget status, speech bubble, and cream cards.
+/// Minty Fresh dashboard with weekday strip, budget mascot, and recent expense cards.
 class MintyMascotDashboard extends StatelessWidget {
   const MintyMascotDashboard({
     super.key,
@@ -60,7 +58,7 @@ class MintyMascotDashboard extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 120),
           children: [
-            // Bold friendly greeting header (Ref Image 4)
+            // Greeting header
             Row(
               children: [
                 Expanded(
@@ -82,7 +80,7 @@ class MintyMascotDashboard extends StatelessWidget {
             ),
             const SizedBox(height: 14),
 
-            // Horizontal Week Strip (Ref Image 4 signature!)
+            // Horizontal week strip
             _WeekCalendarStrip(today: now),
             const SizedBox(height: 16),
 
@@ -193,7 +191,7 @@ class MintyMascotDashboard extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // Habit-style Expense Cards (Ref Image 4 list card styling)
+            // Expense cards
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

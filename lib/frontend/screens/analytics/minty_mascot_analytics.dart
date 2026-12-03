@@ -7,9 +7,7 @@ import '../../widgets/charts/minty_mascot_painter.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/formatters.dart';
 
-/// Option 4 ("Minty Mascot") Analytics & Budget Tips screen — inspired by Ref Image 4 (right screen):
-/// celebratory green Triangle Mascot with confetti, dynamic speech bubble, helpful student tips,
-/// and cheerful rounded budget progress cards.
+/// Minty Fresh analytics and budget tips screen.
 class MintyMascotAnalytics extends StatelessWidget {
   const MintyMascotAnalytics({
     super.key,
@@ -62,7 +60,7 @@ class MintyMascotAnalytics extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Celebratory Triangle Mascot Centerpiece (Ref Image 4 right screen!)
+            // Mascot status card
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -151,7 +149,7 @@ class MintyMascotAnalytics extends StatelessWidget {
 
             const SizedBox(height: 18),
 
-            // "Helpful Tips" Section (Ref Image 4!)
+            // Student tips section
             Text(
               'Helpful Tips',
               style: TextStyle(

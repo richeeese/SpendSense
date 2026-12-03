@@ -12,14 +12,9 @@ sealed class SmsParseOutcome {
 }
 
 /**
- * Resilient, token-agnostic Regex + Classification engine for Philippine e-wallets and banks.
- *
- * Designed per SpendSense Risk 1 Mitigation:
- * - Anchors on relative currency symbols ("PHP", "Php", "₱", "P") and action keywords rather than
- *   fragile fixed character positions.
- * - Filters out non-transaction noise (OTPs, login alerts, promos, standalone balance inquiries)
- *   to keep precision > 94%.
- * - Flags partial/ambiguous extractions with `needsReview = true` for one-tap UI review.
+ * Extracts transaction details from Philippine e-wallet and bank SMS receipts.
+ * Uses currency symbols ("PHP", "Php", "₱", "P") and action keywords instead of fixed positions,
+ * skips OTPs/promos/balance alerts, and marks ambiguous parses with `needsReview = true`.
  */
 class SmsRegexParser(
     private val classifier: ExpenseClassifier = HybridExpenseClassifier()

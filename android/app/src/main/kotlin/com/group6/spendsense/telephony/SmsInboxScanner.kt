@@ -11,15 +11,9 @@ import com.group6.spendsense.domain.model.InboxImportResult
 import com.group6.spendsense.domain.model.TransactionSource
 
 /**
- * Privacy-preserving, user-initiated historical SMS inbox scanner.
- *
- * Security & Privacy Guarantees:
- * - Runs ONLY when explicitly invoked by the user (never automatically on app startup).
- * - Operates 100% locally via Android's [Telephony.Sms.Inbox.CONTENT_URI] with zero network usage.
- * - Immediately discards non-financial/personal SMS in RAM via [SmsSenderRegistry.resolve] —
- *   personal messages are never persisted, logged, or emitted over Platform Channels.
- * - Processes messages chronologically (`DATE ASC`) so wallet balances reconcile to the latest
- *   authoritative receipt, while suppressing per-message OS budget alert notifications.
+ * Scans the device SMS inbox locally when triggered by the user.
+ * Non-financial messages are skipped in memory via [SmsSenderRegistry.resolve],
+ * and matching receipts are processed oldest-first with notifications suppressed.
  */
 class SmsInboxScanner(
     private val appContext: Context,

@@ -14,16 +14,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeout
 
 /**
- * Custom Kotlin BroadcastReceiver integrated with Android's Telephony GSM subsystem.
- *
- * Responsibilities (Per SpendSense Objective 2 & Evaluation Plan):
- * - Intercepts `android.provider.Telephony.SMS_RECEIVED` broadcasts within < 2 seconds of arrival.
- * - Captures exact `System.nanoTime()` at `onReceive()` entry for End-to-End Processing Latency
- *   profiling (< 250 ms target).
- * - Reassembles multi-part GSM 7-bit 160-character SMS PDUs grouped by originating address.
- * - Extracts SIM subscription ID for dual-SIM student handsets.
- * - Executes parsing, classification, SQLCipher persistence, and OS budget alerting asynchronously
- *   off the main thread via [goAsync] + Kotlin Coroutines, functioning even when Flutter UI is closed.
+ * Listens for incoming `SMS_RECEIVED` broadcasts, reassembles multi-part PDUs per sender,
+ * and hands them off to the ingestion pipeline on a background coroutine via [goAsync].
  */
 class SmsBroadcastReceiver : BroadcastReceiver() {
 

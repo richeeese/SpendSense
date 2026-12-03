@@ -9,10 +9,7 @@ import '../../widgets/common_widgets.dart';
 import '../../widgets/formatters.dart';
 import '../../widgets/frosted_glass.dart';
 
-/// Emerald Glass Expenses & Budgets screen featuring:
-/// - Deep emerald bokeh hero with continuously hovering/floating frosted category bubbles
-/// - Animated rolling count-up Total Expenses & category amounts on tab entry
-/// - Smoothly animated budget envelope progress bars
+/// Expenses and budgets tab with category bubble chart, totals, and budget bars.
 class EmeraldGlassAnalytics extends StatelessWidget {
   const EmeraldGlassAnalytics({
     super.key,
@@ -109,7 +106,7 @@ class EmeraldGlassAnalytics extends StatelessWidget {
                     ),
                     const SizedBox(height: 6),
 
-                    // Continuously Hovering Frosted Category Bubbles
+                    // Category spending bubbles
                     BubbleClusterChart(
                       categories: categories,
                       height: 280,

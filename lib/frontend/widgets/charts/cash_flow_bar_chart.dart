@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
 
-/// Option 2 ("Lime Aura") custom-painted diagonal-striped progress bar matching Ref Image 2.
+/// Diagonal-striped progress bar for budget utilization.
 class StripedProgressBar extends StatelessWidget {
   const StripedProgressBar({
     super.key,
@@ -57,7 +57,7 @@ class _StripedBarPainter extends CustomPainter {
     // Base track
     canvas.drawRect(Offset.zero & size, Paint()..color = trackColor);
 
-    // Diagonal hatch lines across unfilled portion (Ref Image 2 signature)
+    // Diagonal hatch lines across unfilled portion
     final stripePaint = Paint()
       ..color = Colors.white.withValues(alpha: 0.14)
       ..strokeWidth = 2.0;
@@ -102,7 +102,7 @@ class CashFlowBucket {
   final double outflow;
 }
 
-/// Option 2 ("Lime Aura") dual-series Cash Flow bar chart (Money In lime vs Money Out sky)
+/// Dual-series inflow vs outflow bar chart.
 /// matching Reference Image 2's Accounts/Monthly Cash Flow card.
 class DualCashFlowBarChart extends StatelessWidget {
   const DualCashFlowBarChart({

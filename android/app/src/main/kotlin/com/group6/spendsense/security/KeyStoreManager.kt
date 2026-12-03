@@ -11,12 +11,8 @@ import javax.crypto.SecretKey
 import javax.crypto.SecretKeyFactory
 
 /**
- * Manages the hardware-backed AES-256-GCM master key inside Android KeyStore.
- *
- * Per SpendSense Security Requirements:
- * - AES-256-GCM with 128-bit authentication tag
- * - Prefers StrongBox Keymaster (API 28+) with graceful fallback to TEE hardware KeyStore
- * - Key material never leaves the Android KeyStore boundary
+ * Manages the AES-256-GCM master key in Android KeyStore.
+ * Uses StrongBox on API 28+ when available and falls back to TEE KeyStore otherwise.
  */
 class KeyStoreManager(
     private val keyAlias: String = DEFAULT_MASTER_KEY_ALIAS

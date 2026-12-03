@@ -5,7 +5,7 @@ import 'package:spendsense/backend/spendsense_backend.dart';
 
 enum MascotShape { pentagon, triangle, pill }
 
-/// Option 4 ("Minty Mascot") custom-drawn expressive green geometric mascot character
+/// Custom-drawn geometric mascot reflecting current budget health.
 /// inspired by Reference Image 4. Reacts dynamically to live budget severity.
 class MintyMascotWidget extends StatelessWidget {
   const MintyMascotWidget({

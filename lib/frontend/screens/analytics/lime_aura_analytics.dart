@@ -7,9 +7,7 @@ import '../../widgets/charts/cash_flow_bar_chart.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/formatters.dart';
 
-/// Option 2 ("Lime Aura") Analytics & Cash Flow screen — inspired by Ref Image 2 (right screen):
-/// Monthly/Weekly Cash Flow glass panel with Money In (lime) vs Money Out (sky) dual bars
-/// and striped budget allocation cards.
+/// Lime Aura cash flow screen with inflow/outflow bars and budget allocation cards.
 class LimeAuraAnalytics extends StatelessWidget {
   const LimeAuraAnalytics({
     super.key,
@@ -108,7 +106,7 @@ class LimeAuraAnalytics extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // Signature Cash Flow Glass Panel (Ref Image 2 right screen)
+                // Cash flow summary panel
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
@@ -267,7 +265,7 @@ class LimeAuraAnalytics extends StatelessWidget {
 
                 const SizedBox(height: 16),
 
-                // Allowance Cycle / Budget CTA Card (Ref Image 2 bottom card)
+                // Budget cycle action card
                 InkWell(
                   onTap: () => onUpsertBudget(null),
                   borderRadius: BorderRadius.circular(tokens.cardRadius),

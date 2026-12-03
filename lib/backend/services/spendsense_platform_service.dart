@@ -8,13 +8,7 @@ import '../models/enums.dart';
 import '../models/transaction_model.dart';
 import '../models/wallet_model.dart';
 
-/// Flutter-friendly typed Platform Channel facade for SpendSense's native Kotlin backend.
-///
-/// Communicates with:
-/// - `MethodChannel('com.group6.spendsense/backend')` for CRUD, dashboard queries,
-///   runtime permissions, and SMS simulator operations.
-/// - `EventChannel('com.group6.spendsense/events')` for real-time reactive updates
-///   (SMS ingested, wallet updated, budget alert triggered, etc.).
+/// Typed MethodChannel and EventChannel client for the native Kotlin backend.
 class SpendSensePlatformService {
   SpendSensePlatformService._();
 
@@ -41,10 +35,6 @@ class SpendSensePlatformService {
     return _cachedEventStream!;
   }
 
-  // ---------------------------------------------------------------------------
-  // Dashboard & Diagnostics
-  // ---------------------------------------------------------------------------
-
   Future<DashboardSummaryModel> getDashboardSummary({
     BudgetPeriod period = BudgetPeriod.weekly,
   }) async {
@@ -61,10 +51,6 @@ class SpendSensePlatformService {
     );
     return BackendDiagnosticsModel.fromMap(result ?? const {});
   }
-
-  // ---------------------------------------------------------------------------
-  // Android Runtime Permissions
-  // ---------------------------------------------------------------------------
 
   Future<PermissionStatusModel> checkPermissions() async {
     final result = await _methodChannel.invokeMethod<Map<Object?, Object?>>(
@@ -86,10 +72,6 @@ class SpendSensePlatformService {
     );
     return PermissionStatusModel.fromMap(result ?? const {});
   }
-
-  // ---------------------------------------------------------------------------
-  // Wallets
-  // ---------------------------------------------------------------------------
 
   Future<List<WalletModel>> getWallets() async {
     final result = await _methodChannel.invokeMethod<List<Object?>>(
@@ -158,10 +140,6 @@ class SpendSensePlatformService {
     );
     return result ?? false;
   }
-
-  // ---------------------------------------------------------------------------
-  // Transactions
-  // ---------------------------------------------------------------------------
 
   Future<List<TransactionModel>> getTransactions({
     int? walletId,
@@ -262,10 +240,6 @@ class SpendSensePlatformService {
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Budgets
-  // ---------------------------------------------------------------------------
-
   Future<List<BudgetStatusModel>> getBudgetStatuses() async {
     final result = await _methodChannel.invokeMethod<List<Object?>>(
       'getBudgetStatuses',
@@ -309,10 +283,6 @@ class SpendSensePlatformService {
     );
     return result ?? false;
   }
-
-  // ---------------------------------------------------------------------------
-  // SMS Simulator (Testing Drawer) & Evaluation Benchmarks
-  // ---------------------------------------------------------------------------
 
   Future<List<SampleSmsTemplateModel>> getSampleSmsTemplates() async {
     final result = await _methodChannel.invokeMethod<List<Object?>>(

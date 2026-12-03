@@ -201,7 +201,7 @@ class SpendSenseTheme {
   ) {
     final isDark = brightness == Brightness.dark;
     return switch (style) {
-      // Option 1: Deep Emerald-to-Forest Gradient Hero + Frosted Sheet
+      // Emerald Glass palette
       SpendSenseStyle.emeraldGlass => isDark
           ? const SpendSenseTokens(
               style: SpendSenseStyle.emeraldGlass,
@@ -246,7 +246,7 @@ class SpendSenseTheme {
               isGlass: true,
             ),
 
-      // Option 2: Lime Aura Forest Glassmorphism (Ref Image 2)
+      // Lime Aura palette
       SpendSenseStyle.limeAura => isDark
           ? const SpendSenseTokens(
               style: SpendSenseStyle.limeAura,
@@ -291,7 +291,7 @@ class SpendSenseTheme {
               isGlass: true,
             ),
 
-      // Option 3: Editorial Forest & Warm Sage Ledger (Ref Image 3)
+      // Forest Ledger palette
       SpendSenseStyle.forestLedger => isDark
           ? const SpendSenseTokens(
               style: SpendSenseStyle.forestLedger,
@@ -336,7 +336,7 @@ class SpendSenseTheme {
               isGlass: false,
             ),
 
-      // Option 4: Playful Minty Mascot Companion (Ref Image 4)
+      // Minty Fresh palette
       SpendSenseStyle.mintyMascot => isDark
           ? const SpendSenseTokens(
               style: SpendSenseStyle.mintyMascot,

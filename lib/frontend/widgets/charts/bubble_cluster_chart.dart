@@ -253,7 +253,7 @@ class _BubbleRingsPainter extends CustomPainter {
       final rect = Rect.fromCircle(center: center, radius: radius);
       final isFocused = focusedIndex == i;
 
-      // Soft outer glow halo for pronounced frosted glass depth
+      // Outer glow when focused
       if (isFocused) {
         canvas.drawCircle(
           center,

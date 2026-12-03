@@ -5,9 +5,7 @@ import '../theme/app_style.dart';
 import '../widgets/frosted_glass.dart';
 import '../widgets/spendsense_logo.dart';
 
-/// Emerald Glass Onboarding Hero showcasing the SpendSense Money + Brain logo,
-/// pronounced frosted glass feature card, live green palette switcher, and
-/// interactive SMS / Notification permission buttons.
+/// Onboarding preview screen with offline privacy summary, palette picker, and permission buttons.
 class OnboardingPreviewScreen extends StatelessWidget {
   const OnboardingPreviewScreen({
     super.key,

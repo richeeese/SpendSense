@@ -7,9 +7,7 @@ import '../../widgets/charts/donut_and_trend_chart.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/formatters.dart';
 
-/// Option 3 ("Forest Ledger") Analytics screen — inspired by Ref Image 3 (right screen):
-/// segmented period pills, green Donut Ring chart + 2-column percentage legend,
-/// "under budget!" leaf insight card, and vertical bar spending trend chart.
+/// Forest Ledger analytics screen with period filter, donut chart, and trend bars.
 class ForestLedgerAnalytics extends StatelessWidget {
   const ForestLedgerAnalytics({
     super.key,
@@ -85,7 +83,7 @@ class ForestLedgerAnalytics extends StatelessWidget {
             ),
             const SizedBox(height: 16),
 
-            // Segmented Period Pill Strip (Ref Image 3)
+            // Period selector pills
             Row(
               children: [
                 for (final p in BudgetPeriod.values) ...[
@@ -217,7 +215,7 @@ class ForestLedgerAnalytics extends StatelessWidget {
 
             const SizedBox(height: 14),
 
-            // Signature Leaf Insight Banner (Ref Image 3: "You're 12% under budget!")
+            // Budget status banner
             InkWell(
               onTap: () => onUpsertBudget(primaryBudget?.budget),
               borderRadius: BorderRadius.circular(18),
@@ -280,7 +278,7 @@ class ForestLedgerAnalytics extends StatelessWidget {
 
             const SizedBox(height: 16),
 
-            // Spending Trend Bar Chart Card (Ref Image 3 bottom)
+            // Spending trend bar chart
             Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(

@@ -11,9 +11,8 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
 /**
- * Host [FlutterActivity] wiring SpendSense's native Kotlin core to Flutter via
- * `MethodChannel` (`com.group6.spendsense/backend`) and `EventChannel` (`com.group6.spendsense/events`),
- * and handling Android runtime permissions for SMS interception and local budget alerts.
+ * Hosts the Flutter engine, wires MethodChannel/EventChannel handlers, and
+ * handles Android runtime permission callbacks for SMS and notifications.
  */
 class MainActivity : FlutterActivity(), PermissionBridge {
 
@@ -45,10 +44,6 @@ class MainActivity : FlutterActivity(), PermissionBridge {
         pendingNotificationPermissionCallbacks.clear()
         super.onDestroy()
     }
-
-    // -------------------------------------------------------------------------
-    // PermissionBridge Implementation
-    // -------------------------------------------------------------------------
 
     override fun getPermissionStatus(): Map<String, Any?> {
         val receiveSms = ContextCompat.checkSelfPermission(

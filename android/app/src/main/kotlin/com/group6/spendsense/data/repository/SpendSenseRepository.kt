@@ -37,12 +37,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.random.Random
 
 /**
- * Repository Layer (Encryption Bridge) coordinating:
- * - Atomic Room + SQLCipher persistence
- * - Hardware-backed AES-256-GCM encryption of raw SMS payloads
- * - Multi-wallet balance synchronization
- * - Real-time budget envelope evaluation & local OS notification dispatch
- * - Reactive [SharedFlow] event broadcasting for MVVM ViewModel & Flutter EventChannel
+ * Coordinates Room/SQLCipher storage, AES-256-GCM raw SMS encryption,
+ * wallet balance updates, budget alerts, and event broadcasts.
  */
 class SpendSenseRepository(
     private val appContext: Context,
@@ -79,10 +75,6 @@ class SpendSenseRepository(
             }
         }
     }
-
-    // -------------------------------------------------------------------------
-    // Wallet Operations
-    // -------------------------------------------------------------------------
 
     suspend fun getWallets(): List<WalletEntity> {
         ensureDefaultWalletsSeeded()
@@ -163,10 +155,6 @@ class SpendSenseRepository(
         return true
     }
 
-    // -------------------------------------------------------------------------
-    // Transaction Operations (Manual + Automated SMS Ingestion)
-    // -------------------------------------------------------------------------
-
     suspend fun persistParsedSmsTransaction(
         parsed: ParsedSmsTransaction,
         source: TransactionSource,
@@ -178,8 +166,7 @@ class SpendSenseRepository(
         requireFinite(parsed.amount, "Parsed SMS amount")
         require(parsed.amount > 0.0) { "Parsed SMS amount must be positive" }
 
-        // Defense-in-depth: encrypt raw SMS string with hardware-backed KeyStore AES-256-GCM
-        // in addition to full-database SQLCipher encryption.
+        // Encrypt raw SMS with KeyStore AES-256-GCM before storing in SQLCipher
         val preview = parsed.rawMessage
             .replace(Regex("\\s+"), " ")
             .trim()
@@ -550,10 +537,6 @@ class SpendSenseRepository(
         return runCatching { keyStoreManager.decryptText(encrypted) }.getOrElse { tx.rawSmsPreview }
     }
 
-    // -------------------------------------------------------------------------
-    // Budget Envelopes & Real-Time Threshold Alerting
-    // -------------------------------------------------------------------------
-
     suspend fun upsertBudget(
         id: Long? = null,
         name: String,
@@ -658,10 +641,6 @@ class SpendSenseRepository(
         return triggered
     }
 
-    // -------------------------------------------------------------------------
-    // Dashboard Aggregations & Profiling / Benchmark Support
-    // -------------------------------------------------------------------------
-
     suspend fun getDashboardSummary(
         period: BudgetPeriod = BudgetPeriod.WEEKLY,
         referenceMillis: Long = System.currentTimeMillis()
@@ -736,8 +715,7 @@ class SpendSenseRepository(
     }
 
     /**
-     * Seeds N realistic transactions for Cold Startup & Query Latency profiling
-     * (Proposal Metric 5A: 500 pre-seeded database rows rendered in < 800 ms).
+     * Seeds N sample transactions for startup and query latency testing.
      */
     suspend fun seedBenchmarkData(count: Int = 500): Int {
         ensureDefaultWalletsSeeded()
@@ -902,10 +880,6 @@ class SpendSenseRepository(
     fun emitInboxImportCompleted(result: InboxImportResult) {
         _events.tryEmit(BackendEvent.InboxImportCompleted(result))
     }
-
-    // -------------------------------------------------------------------------
-    // Internal Helpers
-    // -------------------------------------------------------------------------
 
     private suspend fun resolveWalletForProvider(providerCode: String): WalletEntity {
         // 1. Direct match on providerTag (e.g., user created a dedicated "BDO" or "GCASH" wallet)

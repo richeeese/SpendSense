@@ -165,7 +165,7 @@ class EmeraldGlassDashboard extends StatelessWidget {
                     ),
                     const SizedBox(height: 10),
 
-                    // Pronounced Frosted Glass Trend Pill
+                    // Net cash flow pill
                     FrostedGlassContainer(
                       borderRadius: 22,
                       blurSigma: 14,

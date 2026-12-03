@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'frosted_glass.dart';
 import 'spendsense_logo.dart';
 
-/// 4-Stage Choreographed App-Opening Welcome Animation:
+/// Startup splash animation: logo entrance, coin drop, rattle, and fade-out.
 /// 1. Coin drops into the Brain Piggy Bank slot (0% -> 38%)
 /// 2. Brain Piggy Bank rattles with damped jiggle + signal arcs pulse (38% -> 62%)
 /// 3. Logo smoothly zooms out slightly and shifts up, revealing "SpendSense" (55% -> 82%)

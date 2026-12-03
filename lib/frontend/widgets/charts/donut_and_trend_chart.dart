@@ -5,7 +5,7 @@ import 'package:spendsense/backend/spendsense_backend.dart';
 
 import '../formatters.dart';
 
-/// Option 3 ("Forest Ledger") custom-painted segmented green Donut Ring chart
+/// Segmented donut ring chart for category spending.
 /// matching Reference Image 3's Analytics screen.
 class ForestDonutChart extends StatelessWidget {
   const ForestDonutChart({
@@ -144,7 +144,7 @@ class TrendBarPoint {
   final bool highlighted;
 }
 
-/// Option 3 ("Forest Ledger") rounded bar spending trend chart matching Reference Image 3.
+/// Rounded bar chart for daily spending trends.
 class SpendingTrendChart extends StatelessWidget {
   const SpendingTrendChart({
     super.key,

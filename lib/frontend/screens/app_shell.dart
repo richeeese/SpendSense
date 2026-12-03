@@ -169,7 +169,7 @@ class _SpendSenseAppShellState extends State<SpendSenseAppShell> {
             children: [
               _buildActiveScreen(),
 
-              // Pronounced Frosted-Glass Floating Pill Bottom Navigation Bar
+              // Floating pill bottom navigation bar
               Align(
                 alignment: Alignment.bottomCenter,
                 child: SafeArea(

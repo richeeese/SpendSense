@@ -6,9 +6,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/formatters.dart';
 
-/// Option 3 ("Forest Ledger") Dashboard — inspired by Reference Image 3:
-/// warm editorial canvas, deep forest-green balance card with eye-hide toggle,
-/// 4 rounded-square quick actions, and clean categorized transaction feed.
+/// Forest Ledger dashboard with balance card, quick actions, and recent transactions.
 class ForestLedgerDashboard extends StatelessWidget {
   const ForestLedgerDashboard({
     super.key,
@@ -50,7 +48,7 @@ class ForestLedgerDashboard extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 115),
           children: [
-            // Editorial greeting header (Ref Image 3)
+            // Greeting header
             Row(
               children: [
                 Expanded(
@@ -84,7 +82,7 @@ class ForestLedgerDashboard extends StatelessWidget {
             ),
             const SizedBox(height: 18),
 
-            // Signature Deep Forest Green Balance Card (Ref Image 3)
+            // Main balance card
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
@@ -222,7 +220,7 @@ class ForestLedgerDashboard extends StatelessWidget {
 
             const SizedBox(height: 18),
 
-            // Signature 4-button Rounded-Square Quick Action Row (Ref Image 3)
+            // Quick action buttons
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [

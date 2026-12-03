@@ -29,10 +29,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * Native Kotlin MVVM Core ViewModel / StateHolder.
- *
- * Exposes reactive [StateFlow] streams for wallets, transactions, and budgets alongside
- * the real-time [events] [SharedFlow] bridged to Flutter's `EventChannel`.
+ * Exposes wallet, transaction, and budget flows alongside [events] for the Flutter bridge.
  */
 class SpendSenseViewModel(
     private val repository: SpendSenseRepository,
@@ -67,18 +64,10 @@ class SpendSenseViewModel(
         }
     }
 
-    // -------------------------------------------------------------------------
-    // Dashboard & Diagnostics
-    // -------------------------------------------------------------------------
-
     suspend fun getDashboardSummary(period: BudgetPeriod = BudgetPeriod.WEEKLY): DashboardSummary =
         repository.getDashboardSummary(period)
 
     suspend fun getDiagnostics(): BackendDiagnostics = repository.getDiagnostics()
-
-    // -------------------------------------------------------------------------
-    // Wallets
-    // -------------------------------------------------------------------------
 
     suspend fun getWallets(): List<WalletEntity> = repository.getWallets()
 
@@ -100,10 +89,6 @@ class SpendSenseViewModel(
     ): WalletEntity = repository.updateWallet(walletId, name, type, balance)
 
     suspend fun deleteWallet(walletId: Long): Boolean = repository.deleteWallet(walletId)
-
-    // -------------------------------------------------------------------------
-    // Transactions
-    // -------------------------------------------------------------------------
 
     suspend fun getTransactions(
         walletId: Long? = null,
@@ -173,10 +158,6 @@ class SpendSenseViewModel(
     suspend fun decryptRawSms(transactionId: Long): String? =
         repository.decryptRawSmsForTransaction(transactionId)
 
-    // -------------------------------------------------------------------------
-    // Budgets
-    // -------------------------------------------------------------------------
-
     suspend fun getBudgetStatuses(): List<BudgetStatus> = repository.getBudgetStatuses()
 
     suspend fun upsertBudget(
@@ -200,10 +181,6 @@ class SpendSenseViewModel(
     )
 
     suspend fun deleteBudget(budgetId: Long): Boolean = repository.deleteBudget(budgetId)
-
-    // -------------------------------------------------------------------------
-    // SMS Testing Drawer / Simulation & Benchmark Tools
-    // -------------------------------------------------------------------------
 
     fun getSampleSmsTemplates(): List<SampleSmsTemplate> = SampleSmsBank.getTemplates()
 

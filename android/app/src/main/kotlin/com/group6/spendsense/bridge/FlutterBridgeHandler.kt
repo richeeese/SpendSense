@@ -29,11 +29,9 @@ interface PermissionBridge {
 }
 
 /**
- * Bridges Flutter's `MethodChannel` and `EventChannel` to the native Kotlin [SpendSenseViewModel].
- *
- * Threading guarantees:
- * - All database, cryptographic, regex, and classification work executes on [Dispatchers.IO].
- * - All Flutter channel responses & EventSink emissions are marshaled onto the Android main thread.
+ * Connects Flutter's MethodChannel and EventChannel to [SpendSenseViewModel].
+ * Database, crypto, and parsing work runs on Dispatchers.IO; channel replies
+ * are posted back to the main thread.
  */
 class FlutterBridgeHandler(
     private val viewModel: SpendSenseViewModel,
@@ -85,10 +83,6 @@ class FlutterBridgeHandler(
         }
     }
 
-    // -------------------------------------------------------------------------
-    // EventChannel.StreamHandler (Real-time Kotlin SharedFlow -> Flutter Stream)
-    // -------------------------------------------------------------------------
-
     override fun onListen(arguments: Any?, events: EventChannel.EventSink) {
         eventCollectorJob?.cancel()
         activeEventSink = events
@@ -110,10 +104,6 @@ class FlutterBridgeHandler(
         eventCollectorJob?.cancel()
         eventCollectorJob = null
     }
-
-    // -------------------------------------------------------------------------
-    // MethodChannel.MethodCallHandler (Request / Response RPC)
-    // -------------------------------------------------------------------------
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         // Synchronous / Activity-driven permission calls

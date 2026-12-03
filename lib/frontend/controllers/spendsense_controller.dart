@@ -86,7 +86,6 @@ class SpendSenseController extends ChangeNotifier {
   void setStyle(SpendSenseStyle next) {
     if (_style == next) return;
     _style = next;
-    // Lime Aura shines in dark mode by default when previewing Ref 2, while respecting manual toggles.
     notifyListeners();
   }
 
@@ -282,10 +281,6 @@ class SpendSenseController extends ChangeNotifier {
       budgetStatuses: summary.budgetStatuses,
     );
   }
-
-  // ---------------------------------------------------------------------------
-  // Backend Mutations
-  // ---------------------------------------------------------------------------
 
   Future<PermissionStatusModel> requestSmsPermissions() async {
     final status = await _backend.requestSmsPermissions();

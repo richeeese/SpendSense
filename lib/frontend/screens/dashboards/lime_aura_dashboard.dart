@@ -7,9 +7,7 @@ import '../../widgets/charts/cash_flow_bar_chart.dart';
 import '../../widgets/common_widgets.dart';
 import '../../widgets/formatters.dart';
 
-/// Option 2 ("Lime Aura") Dashboard — inspired by Reference Image 2:
-/// glowing lime-green top radial aura, translucent forest glass cards, striped progress bars
-/// with bold percentages, and dual inflow/outflow highlights.
+/// Lime Aura dashboard with balance card, action toggles, and budget progress cards.
 class LimeAuraDashboard extends StatelessWidget {
   const LimeAuraDashboard({
     super.key,
@@ -41,7 +39,7 @@ class LimeAuraDashboard extends StatelessWidget {
 
     return Stack(
       children: [
-        // Signature top-right Lime Aura glow (Ref Image 2)
+        // Top-right radial glow
         Positioned(
           top: -90,
           right: -60,
@@ -87,7 +85,7 @@ class LimeAuraDashboard extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
 
-                // Top Frosted Total Balance Glass Card (Ref Image 2 top card)
+                // Total balance card
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
@@ -189,7 +187,7 @@ class LimeAuraDashboard extends StatelessWidget {
 
                 const SizedBox(height: 14),
 
-                // Pill Action Toggle Row (matching Fixed Amount / Percentage pill row in Ref 2)
+                // Action toggle row
                 Row(
                   children: [
                     Expanded(
@@ -249,7 +247,7 @@ class LimeAuraDashboard extends StatelessWidget {
                   const SizedBox(height: 16),
                 ],
 
-                // Signature Striped-Progress Budget Split Cards (Ref Image 2 left screen!)
+                // Budget split cards
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
